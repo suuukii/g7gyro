@@ -27,6 +27,9 @@ pub enum Identity {
     ZzzDongle,
     /// The active onboard profile uses keyboard/mouse binds or a 1000 Hz report rate.
     XInputComposite,
+    /// Plain HID gamepad, keyboard and mouse, without the vendor protocol.
+    /// Other editions switch to it when the active profile has keyboard binds.
+    HidGame,
     /// Native identity without the vendor protocol.
     Native,
     Other,
@@ -37,7 +40,8 @@ impl Identity {
         match product {
             0x105D => Self::ZzzWired,
             0x105E => Self::ZzzDongle,
-            0x100A => Self::XInputComposite,
+            0x100A | 0x105F => Self::XInputComposite,
+            0x6700 | 0x6701 => Self::HidGame,
             0x1022 => Self::Native,
             _ => Self::Other,
         }

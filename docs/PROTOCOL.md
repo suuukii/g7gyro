@@ -1,7 +1,7 @@
 # Protocolo
 
-O que se sabe do protocolo e de onde veio cada informação. Nada aqui foi confirmado **no controle do
-projeto** ainda; a coluna "Evidência" diz em que controle foi observado.
+O que se sabe do protocolo e de onde veio cada informação. No controle do projeto, só as identidades USB
+foram observadas até agora (relatório `2026-12-15_0036_all`); a coluna "Evidência" diz em que controle foi observado.
 
 ## Identidades USB (VID `3537`)
 
@@ -10,11 +10,18 @@ projeto** ainda; a coluna "Evidência" diz em que controle foi observado.
 | `105D` | ZZZ no cabo | dono de uma ZZZ, firmware 6.31 (gamesir-linux-tools #56) | suportado |
 | `105E` | ZZZ no dongle | o mesmo dono, dongle 6.11 | suportado |
 | `100A` | perfil ativo com tecla de teclado/mouse **ou** 1000 Hz | g7ctl, em outra edição | explica como sair |
+| `105F` | provável equivalente ao `100A` na ZZZ | visto no PC do projeto; interfaces XUSB + HID | explica como sair |
+| `6700`, `6701` | modo de jogo HID, sem canal de movimento | `6701` no controle do projeto (rev. 6.15); cabo = `6700`, dongle = `6701`, firmware 2.55 de outra edição (gamesir-linux-tools #88) | explica como sair |
 | `1022` | nativo, sem protocolo vendor | g7ctl | explica como sair |
 
 - `100A` não é um "modo": aparece quando o perfil onboard ativo usa teclado/mouse ou 1000 Hz. Trocar de
   perfil basta. O handshake `"gamesirapp"` também tira o controle desse estado, mas o reenumera no USB.
   O g7gyro não o envia; `105D`/`105E` não precisam dele, segundo as observações em `109B` e `1004`.
+- O PC do projeto já registrou `105D` e `105E` com a interface do driver GIP
+  (`020BC73C-0DCA-4EE3-96D5-AB006ADA5938`), então a ZZZ também expõe o modo certo no Windows.
+- `6700`/`6701`: na outra edição, um perfil ativo com tecla de teclado leva o dongle para `6701`, e lá
+  nem o heartbeat nem o `"gamesirapp"` tiveram resposta. Com o firmware 2.55, o controle também saía de
+  `109B` sozinho ao ser iniciado pelo driver do Linux. **Em aberto:** se trocar de perfil basta na ZZZ.
 - ⚠️ **SHARE + MENU não é uma simples troca de modo.** Segundo o g7ctl, apaga os remapeamentos de
   teclado/mouse do perfil ativo e da camada Shift. O g7gyro nunca pede isso sem avisar.
 

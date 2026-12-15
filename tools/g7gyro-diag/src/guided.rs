@@ -14,7 +14,8 @@ use std::{
     time::{Duration, Instant},
 };
 use win_device::{
-    Live, LiveError, list_devices, nexus_running, process_usage, watch_ctrl_c, xinput_buttons,
+    Device, Live, LiveError, ctrl_c_pressed, list_devices, nexus_running, process_usage,
+    watch_ctrl_c, xinput_buttons,
 };
 
 const Q_BUTTONS: &str = "2.4 Os botões continuam chegando ao Windows durante a sessão?";
@@ -44,8 +45,9 @@ fn tests(folder: &Path, phase: u32, keyboard: &Keyboard, report: &mut Report) ->
         keyboard.ask("O GameSir Nexus está aberto. Feche-o (também na bandeja) e tecle Enter")?;
     }
     for round in 1.. {
-        devices(folder, round, report)?;
-        connection(folder, round, phase, keyboard, report)?;
+        if devices(folder, round, report)? || watch_modes(report)? {
+            connection(folder, round, phase, keyboard, report)?;
+        }
         report.set_link("geral");
         let again = "Repetir com a outra conexão (cabo/dongle)? Troque agora e responda";
         if !keyboard.yes(again)? {
@@ -55,7 +57,8 @@ fn tests(folder: &Path, phase: u32, keyboard: &Keyboard, report: &mut Report) ->
     Ok(())
 }
 
-fn devices(folder: &Path, round: u32, report: &mut Report) -> Result<(), Stop> {
+/// Returns whether a controller in the right mode is present.
+fn devices(folder: &Path, round: u32, report: &mut Report) -> Result<bool, Stop> {
     let devices = list_devices();
     let mut text = String::new();
     for d in &devices {
@@ -63,14 +66,13 @@ fn devices(folder: &Path, round: u32, report: &mut Report) -> Result<(), Stop> {
     }
     fs::write(folder.join(format!("device-{round}.txt")), &text)?;
     let usable = devices.iter().any(|d| d.started && d.identity().supports_session());
-    let mut products: Vec<_> = devices.iter().map(|d| format!("{:04X}", d.product)).collect();
-    products.sort();
-    products.dedup();
+    let products = products(&devices);
     let mut detail = format!("PIDs presentes: {}", products.join(", "));
     if !usable {
-        let advice = if devices.iter().any(|d| d.identity() == Identity::XInputComposite) {
-            "o perfil ativo usa teclas de teclado/mouse ou 1000 Hz. Troque para um perfil sem \
-             isso (M+Y/B/A/X) ou ajuste no Nexus"
+        let without_imu = [Identity::XInputComposite, Identity::HidGame];
+        let advice = if devices.iter().any(|d| without_imu.contains(&d.identity())) {
+            "o controle está num modo sem giroscópio. A causa provável é o perfil ativo usar \
+             teclas de teclado/mouse ou 1000 Hz"
         } else if devices.iter().any(|d| d.identity() == Identity::Native) {
             "controle no modo nativo (1022). SHARE+MENU troca o modo, mas ATENÇÃO: isso apaga \
              os remapeamentos de teclado/mouse do perfil ativo. Faça backup no Nexus antes"
@@ -80,8 +82,57 @@ fn devices(folder: &Path, round: u32, report: &mut Report) -> Result<(), Stop> {
         let _ = write!(detail, " — {advice}");
     }
     let data = json!({ "products": products });
-    report.check("devices", "Controle detectado", Status::from_ok(usable), detail, data);
-    Ok(())
+    // Not final: the profile may still be switched in `watch_modes`.
+    let status = if usable { Status::Pass } else { Status::Info };
+    report.check("devices", "Controle detectado", status, detail, data);
+    Ok(usable)
+}
+
+fn products(devices: &[Device]) -> Vec<String> {
+    let mut products: Vec<_> = devices.iter().map(|d| format!("{:04X}", d.product)).collect();
+    products.sort();
+    products.dedup();
+    products
+}
+
+/// Records every USB identity the controller takes while the user switches the
+/// onboard profile. Returns whether it reached one with motion data.
+fn watch_modes(report: &mut Report) -> Result<bool, Stop> {
+    const LIMIT: Duration = Duration::from_secs(90);
+    /// Some firmware shows the right identity only for an instant.
+    const STABLE: Duration = Duration::from_secs(3);
+    println!("\nO controle não está no modo com giroscópio. Vamos trocar o perfil onboard:");
+    println!("   segure M e aperte Y; espere uns 10 s. Depois M+B, M+A e M+X, do mesmo jeito.");
+    println!("   NÃO use SHARE+MENU, que pode apagar remapeamentos. Acompanho por 90 s.");
+    let start = Instant::now();
+    let mut timeline: Vec<(f64, String)> = Vec::new();
+    let mut usable_since: Option<Instant> = None;
+    while start.elapsed() < LIMIT {
+        if ctrl_c_pressed() {
+            return Err(Stop::Aborted);
+        }
+        let devices = list_devices();
+        let current = products(&devices).join("+");
+        if timeline.last().is_none_or(|(_, last)| *last != current) {
+            println!("   {:>4.1} s: {current}", start.elapsed().as_secs_f64());
+            timeline.push((start.elapsed().as_secs_f64(), current));
+        }
+        if devices.iter().any(|d| d.started && d.identity().supports_session()) {
+            if usable_since.get_or_insert_with(Instant::now).elapsed() >= STABLE {
+                break;
+            }
+        } else {
+            usable_since = None;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    let found = usable_since.is_some_and(|t| t.elapsed() >= STABLE);
+    let steps: Vec<_> = timeline.iter().map(|(at, ids)| format!("{at:.1} s: {ids}")).collect();
+    let verdict = if found { "modo certo encontrado" } else { "nunca ficou em 105D/105E" };
+    let detail = format!("{verdict}. {}", steps.join(" → "));
+    let data = json!({ "timeline": timeline });
+    report.check("modes", "Troca de perfil", Status::from_ok(found), detail, data);
+    Ok(found)
 }
 
 fn connection(
