@@ -21,8 +21,9 @@ pub struct Motion {
 
 /// How raw counts map to [`Motion`].
 ///
-/// The defaults come from G7 InputBridge's measurements on another G7 Pro edition.
-/// They still have to be confirmed on the ZZZ edition.
+/// Scale, axes and accelerometer range were measured on a ZZZ edition (see
+/// `docs/PROTOCOL.md`). The tilt is G7 InputBridge's, from another G7 Pro edition,
+/// and still has to be confirmed.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Calibration {
@@ -40,7 +41,7 @@ pub struct Calibration {
 impl Default for Calibration {
     fn default() -> Self {
         Self {
-            counts_per_dps: 1000.0 / 70.0,
+            counts_per_dps: 16.0,
             counts_per_g: 8192.0,
             gyro_tilt_deg: 8.1,
             gyro_bias: [0.0; 3],
