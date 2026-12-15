@@ -17,8 +17,16 @@ Siga as instruções na tela. Ctrl+C interrompe os testes com o controle; o que 
 
 ## Relatório
 
-Em `%USERPROFILE%\g7gyro-reports\`: `latest.md` (cópia do último) e uma pasta por rodada com
-`report.md`, `report.json`, `build.log`, `test.log`, `device-N.txt` e `captures\*.bin`.
+Em `reports\`, dentro do projeto: `latest.md` (cópia do último) e uma pasta por rodada com
+`report.md`, `report.json`, `build.log`, `test.log`, `device-N.txt` e `captures\*.bin`. Tudo isso vai para o git, menos os `.log`:
+
+```powershell
+git add reports
+git commit -m "test: add hardware report"
+git push
+```
+
+Quando a compilação ou um teste falha, o fim do log aparece no próprio `report.md`.
 
 `report.json`, `schema` 1:
 

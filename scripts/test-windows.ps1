@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
-  Compila, testa e mede o g7gyro no Windows, e grava um relatório em
-  %USERPROFILE%\g7gyro-reports.
+  Compila, testa e mede o g7gyro no Windows, e grava um relatório na pasta
+  reports\ do projeto, pronta para o commit.
 .PARAMETER Phase
   0 = tudo, 1 = leitura e botões, 2 = eixos e escala, 3 = DSU.
 .PARAMETER SkipHardware
@@ -19,7 +19,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
 $label = if ($Phase -eq 0) { 'all' } else { "phase$Phase" }
-$root = Join-Path $env:USERPROFILE 'g7gyro-reports'
+$root = Join-Path $repo 'reports'
 $base = Join-Path $root ('{0}_{1}' -f (Get-Date -Format 'yyyy-MM-dd_HHmm'), $label)
 $out = $base
 for ($n = 2; Test-Path $out; $n++) { $out = "$base-$n" }
@@ -146,7 +146,7 @@ O Rust não está instalado. Instale nesta ordem e rode o script de novo:
 $commit = 'desconhecido'
 if (Get-Command git -ErrorAction SilentlyContinue) {
     $commit = (& git log -1 '--format=%h %s') -join ' '
-    if (& git status --porcelain) { $commit += ' (com alterações locais)' }
+    if (& git status --porcelain -- . ':!reports') { $commit += ' (com alterações locais)' }
 }
 
 # --- 2. Compilação e testes ---------------------------------------------------
@@ -254,4 +254,11 @@ Copy-Item (Join-Path $out 'report.md') (Join-Path $root 'latest.md') -Force
 
 Write-Host "`nRelatório: $out\report.md" -ForegroundColor Cyan
 Write-Host "Cópia:     $root\latest.md"
+Write-Host @'
+
+Para enviar o relatório:
+  git add reports
+  git commit -m "test: add hardware report"
+  git push
+'@ -ForegroundColor Cyan
 if (-not $passed) { exit 1 }

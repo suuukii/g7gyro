@@ -19,7 +19,7 @@ GameSir Nexus aberto e sem alterar nada no controle.
 powershell -ExecutionPolicy Bypass -File scripts\test-windows.ps1
 ```
 
-O script compila, guia os testes com o controle e grava o relatório em `%USERPROFILE%\g7gyro-reports`.
+O script compila, guia os testes com o controle e grava o relatório em `reports\`.
 Detalhes em [docs/TESTING.md](docs/TESTING.md).
 
 Para usar direto com um emulador (DSU em `127.0.0.1:26760`):

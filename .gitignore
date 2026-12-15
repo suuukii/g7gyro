@@ -8,8 +8,7 @@ fuzz/artifacts/
 fuzz/corpus/
 fuzz/coverage/
 
-# Relatórios e logs de teste (ficam só no PC)
-g7gyro-reports/
+# Logs de teste (os relatórios em reports/ são versionados)
 *.full.log
 *.log
 
