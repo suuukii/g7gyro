@@ -1,0 +1,578 @@
+use crate::{
+    report::{Report, Status},
+    rig::{Got, Keyboard, Rig, Stop},
+};
+use dsu::{Server, client::Client, protocol::Reply};
+use g7_proto::{Button, Buttons, Identity};
+use imu::{Calibration, RestMeter, TurnMeter};
+use serde_json::{Value, json};
+use std::{
+    fmt::Write as _,
+    fs,
+    path::Path,
+    thread,
+    time::{Duration, Instant},
+};
+use win_device::{
+    Live, LiveError, list_devices, nexus_running, process_usage, watch_ctrl_c, xinput_buttons,
+};
+
+const Q_BUTTONS: &str = "2.4 Os botões continuam chegando ao Windows durante a sessão?";
+const Q_PROCESSED: &str = "2.3 A telemetria traz os valores do perfil onboard ou os brutos?";
+const Q_AXES: &str = "2.2 Eixos e sinais do gyro/acelerômetro";
+const Q_SCALE: &str = "2.2 Escala do gyro";
+const Q_BACKGROUND: &str = "Windows suspende a entrada de um processo em segundo plano?";
+const Q_NEXUS: &str = "2.3 O Nexus consegue usar o controle quando o g7gyro sai da frente?";
+
+/// Returns whether every check passed. The report is written even on failure.
+pub fn run(folder: &Path, phase: u32) -> Result<bool, Box<dyn std::error::Error>> {
+    watch_ctrl_c()?;
+    fs::create_dir_all(folder.join("captures"))?;
+    let keyboard = Keyboard::new();
+    let mut report = Report::new();
+    if let Err(stop) = tests(folder, phase, &keyboard, &mut report) {
+        let detail = format!("{stop}. {}", win_device::ChannelStatus::current());
+        report.check("aborted", "Testes interrompidos", Status::Fail, detail, Value::Null);
+    }
+    fs::write(folder.join("hardware.json"), serde_json::to_string_pretty(&report)?)?;
+    fs::write(folder.join("hardware.md"), report.markdown())?;
+    Ok(report.passed())
+}
+
+fn tests(folder: &Path, phase: u32, keyboard: &Keyboard, report: &mut Report) -> Result<(), Stop> {
+    while nexus_running() {
+        keyboard.ask("O GameSir Nexus está aberto. Feche-o (também na bandeja) e tecle Enter")?;
+    }
+    for round in 1.. {
+        devices(folder, round, report)?;
+        connection(folder, round, phase, keyboard, report)?;
+        report.set_link("geral");
+        let again = "Repetir com a outra conexão (cabo/dongle)? Troque agora e responda";
+        if !keyboard.yes(again)? {
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn devices(folder: &Path, round: u32, report: &mut Report) -> Result<(), Stop> {
+    let devices = list_devices();
+    let mut text = String::new();
+    for d in &devices {
+        let _ = writeln!(text, "{d:#?}");
+    }
+    fs::write(folder.join(format!("device-{round}.txt")), &text)?;
+    let usable = devices.iter().any(|d| d.started && d.identity().supports_session());
+    let mut products: Vec<_> = devices.iter().map(|d| format!("{:04X}", d.product)).collect();
+    products.sort();
+    products.dedup();
+    let mut detail = format!("PIDs presentes: {}", products.join(", "));
+    if !usable {
+        let advice = if devices.iter().any(|d| d.identity() == Identity::XInputComposite) {
+            "o perfil ativo usa teclas de teclado/mouse ou 1000 Hz. Troque para um perfil sem \
+             isso (M+Y/B/A/X) ou ajuste no Nexus"
+        } else if devices.iter().any(|d| d.identity() == Identity::Native) {
+            "controle no modo nativo (1022). SHARE+MENU troca o modo, mas ATENÇÃO: isso apaga \
+             os remapeamentos de teclado/mouse do perfil ativo. Faça backup no Nexus antes"
+        } else {
+            "nenhum G7 Pro ZZZ (105D/105E) encontrado"
+        };
+        let _ = write!(detail, " — {advice}");
+    }
+    let data = json!({ "products": products });
+    report.check("devices", "Controle detectado", Status::from_ok(usable), detail, data);
+    Ok(())
+}
+
+fn connection(
+    folder: &Path,
+    round: u32,
+    phase: u32,
+    keyboard: &Keyboard,
+    report: &mut Report,
+) -> Result<(), Stop> {
+    println!("\nAbrindo a sessão com o controle...");
+    let live = match Live::open(Duration::from_secs(10)) {
+        Ok(live) => live,
+        Err(e) => {
+            let detail = format!("{e}. {}", win_device::ChannelStatus::current());
+            report.check("open", "Abrir o canal GIP", Status::Fail, detail, Value::Null);
+            return Ok(());
+        }
+    };
+    let (link, file) = match live.identity() {
+        Identity::ZzzWired => ("cabo", "cable"),
+        _ => ("dongle", "dongle"),
+    };
+    report.set_link(link);
+    let capture = folder.join("captures").join(format!("{file}-{round}.bin"));
+    let mut rig = Rig::new(live, &capture, keyboard)?;
+    let result = session(&mut rig, phase, report);
+    if let Err(Stop::Device(e)) = &result {
+        let detail = format!("{e}. {}", rig.live.status());
+        report.check("session", "Sessão estável", Status::Fail, detail, Value::Null);
+    }
+    rig.finish()?;
+    match result {
+        Err(Stop::Device(_)) | Ok(()) => {}
+        Err(stop) => return Err(stop),
+    }
+    if wants(phase, 1) {
+        after_release(keyboard, report)?;
+    }
+    Ok(())
+}
+
+fn wants(phase: u32, test: u32) -> bool {
+    phase == 0 || phase == test
+}
+
+fn session(rig: &mut Rig, phase: u32, report: &mut Report) -> Result<(), Stop> {
+    let first = rig.pump(Duration::from_secs(10), |got| match got {
+        Got::Sample(sample) => Some(sample.telemetry),
+        Got::Pad(_) => None,
+    })?;
+    let Some(first) = first else {
+        return Err(Stop::Device(LiveError::Silent));
+    };
+    let battery = first.battery_percent.map_or("desconhecida".into(), |b| format!("{b}%"));
+    let detail = format!("sim; bateria {battery}, carregando: {}", first.charging);
+    report.check("telemetry", "Telemetria 0x10 recebida", Status::Pass, detail, Value::Null);
+
+    let bias = rest(rig, report)?;
+    if wants(phase, 2) {
+        axes(rig, report)?;
+        turns(rig, bias, report)?;
+    }
+    if wants(phase, 1) {
+        buttons(rig, report)?;
+    }
+    if wants(phase, 3) {
+        dsu_output(rig, report)?;
+    }
+    stream(rig, report);
+    Ok(())
+}
+
+fn rest(rig: &mut Rig, report: &mut Report) -> Result<[f64; 3], Stop> {
+    for _ in 0..3 {
+        rig.wait_enter("Deixe o controle parado numa mesa, sem tocar nele, e tecle")?;
+        rig.pump(Duration::from_secs(1), |_| None::<()>)?;
+        let mut meter = RestMeter::default();
+        rig.pump(Duration::from_secs(3), |got| {
+            if let Got::Sample(s) = got {
+                meter.push(s.telemetry.gyro, s.telemetry.accel);
+            }
+            None::<()>
+        })?;
+        let Some(rest) = meter.finish() else { continue };
+        if !rest.still {
+            println!("   O controle se mexeu; vamos tentar de novo.");
+            continue;
+        }
+        let norm = rest.accel_mean.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let detail = format!(
+            "bias {:.1?} contagens, ruído {:.1?}, aceleração média {:.0?} (|a| = {norm:.0}; \
+             8192 = 1 g)",
+            rest.gyro_bias, rest.gyro_noise, rest.accel_mean
+        );
+        let gravity_ok = (7300.0..9000.0).contains(&norm);
+        let data = json!({
+            "bias": rest.gyro_bias, "noise": rest.gyro_noise, "accel": rest.accel_mean,
+            "samples": rest.samples,
+        });
+        report.check("rest", "Repouso", Status::from_ok(gravity_ok), detail, data);
+        return Ok(rest.gyro_bias);
+    }
+    let detail = "não consegui medir: o controle se mexeu nas três tentativas";
+    report.check("rest", "Repouso", Status::Fail, detail, Value::Null);
+    Ok([0.0; 3])
+}
+
+/// Expected direction: index into X, Y, Z and sign.
+type Direction = (usize, f32);
+
+fn axes(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
+    const MOVES: [(&str, &str, Direction, Option<Direction>); 3] = [
+        ("pitch", "LEVANTE A FRENTE (gatilhos para cima) uns 45°", (0, 1.0), Some((2, -1.0))),
+        (
+            "roll",
+            "INCLINE PARA A ESQUERDA (lado esquerdo para baixo) uns 45°",
+            (2, 1.0),
+            Some((0, 1.0)),
+        ),
+        ("yaw", "GIRE PARA A ESQUERDA, mantendo-o na horizontal, uns 45°", (1, 1.0), None),
+    ];
+    println!("\nAgora os eixos. Segure o controle como se fosse jogar.");
+    let mut all_ok = true;
+    let mut answer = String::new();
+    for (name, instruction, gyro_expected, accel_expected) in MOVES {
+        rig.wait_enter("Segure o controle na horizontal, parado, e tecle")?;
+        println!("   {instruction} e segure nessa posição.");
+        let mut angle = [0.0f32; 3];
+        let mut last = None;
+        let reached = rig.pump(Duration::from_secs(10), |got| {
+            let Got::Sample(s) = got else { return None };
+            let now = s.pad.timestamp_us;
+            let dt = last.replace(now).map_or(0.0, |t| now.saturating_sub(t) as f32 / 1e6);
+            for (sum, rate) in angle.iter_mut().zip(s.motion.gyro_dps) {
+                *sum += rate * dt;
+            }
+            angle.iter().any(|a| a.abs() >= 30.0).then_some(())
+        })?;
+        if reached.is_none() {
+            let detail = format!("nenhuma rotação de 30° em 10 s (medido {angle:.0?}°)");
+            report.check("axes", format!("Eixo {name}"), Status::Fail, detail, Value::Null);
+            all_ok = false;
+            continue;
+        }
+        // Let the hand settle before reading gravity.
+        rig.pump(Duration::from_millis(700), |_| None::<()>)?;
+        let mut accel = [0.0f32; 3];
+        rig.pump(Duration::from_millis(300), |got| {
+            if let Got::Sample(s) = got {
+                accel = s.motion.accel_g;
+            }
+            None::<()>
+        })?;
+        let gyro_found = dominant(angle);
+        let gyro_ok = gyro_found == gyro_expected;
+        let accel_ok = accel_expected.is_none_or(|(axis, sign)| accel[axis] * sign > 0.3);
+        all_ok &= gyro_ok && accel_ok;
+        let detail = format!(
+            "gyro {angle:.0?}° (esperado {}, veio {}); acelerômetro {accel:.2?} g{}",
+            label(gyro_expected),
+            label(gyro_found),
+            accel_expected.map_or(String::new(), |d| format!(" (esperado {})", label(d))),
+        );
+        let _ = write!(answer, "{name}: {} / {accel:.2?} g; ", label(gyro_found));
+        let data = json!({ "angle": angle, "accel": accel });
+        let title = format!("Eixo {name}");
+        report.check("axes", title, Status::from_ok(gyro_ok && accel_ok), detail, data);
+    }
+    let verdict = if all_ok { "confirmados (X, Y, Z sem trocas)" } else { "DIVERGEM do padrão" };
+    report.answer(Q_AXES, format!("{verdict}. {answer}"));
+    Ok(())
+}
+
+fn dominant(v: [f32; 3]) -> Direction {
+    let axis = (0..3).fold(0, |best, i| if v[i].abs() > v[best].abs() { i } else { best });
+    (axis, v[axis].signum())
+}
+
+fn label((axis, sign): Direction) -> String {
+    format!("{}{}", if sign < 0.0 { '-' } else { '+' }, ['X', 'Y', 'Z'][axis])
+}
+
+fn turns(rig: &mut Rig, bias: [f64; 3], report: &mut Report) -> Result<(), Stop> {
+    println!("\nEscala: dois giros completos com o controle apoiado na mesa.");
+    println!("   Marque a posição inicial (por exemplo, alinhe com a borda da mesa).");
+    let mut results = Vec::new();
+    for number in 1..=2 {
+        rig.wait_enter(&format!("Giro {number}: controle parado na posição inicial, tecle"))?;
+        println!(
+            "   Gire 360° para a ESQUERDA (anti-horário, visto de cima), em uns 4 segundos, \
+             e solte alinhado."
+        );
+        let mut meter = TurnMeter::new(bias);
+        let turn = rig.pump(Duration::from_secs(30), |got| match got {
+            Got::Sample(s) => meter.push(s.pad.timestamp_us as f64 / 1e6, s.telemetry.gyro),
+            Got::Pad(_) => None,
+        })?;
+        match turn {
+            Some(turn) if turn.flat => {
+                println!(
+                    "   {:.2} contagens/°/s, inclinação {:.1}°",
+                    turn.counts_per_dps, turn.tilt_deg
+                );
+                results.push(turn);
+            }
+            Some(_) => println!("   O giro não ficou na horizontal; descartado."),
+            None => println!("   Giro não concluído a tempo; descartado."),
+        }
+    }
+    let [a, b] = results.as_slice() else {
+        let detail = "faltaram giros válidos";
+        report.check("scale", "Escala (360°)", Status::Fail, detail, Value::Null);
+        return Ok(());
+    };
+    let scale = (a.counts_per_dps + b.counts_per_dps) / 2.0;
+    let tilt = (a.tilt_deg + b.tilt_deg) / 2.0;
+    let spread = (a.counts_per_dps - b.counts_per_dps).abs() / scale * 100.0;
+    let assumed = f64::from(Calibration::default().counts_per_dps);
+    let error = (scale / assumed - 1.0) * 100.0;
+    let ok = spread < 5.0 && error.abs() < 5.0;
+    let detail = format!(
+        "{scale:.2} contagens/°/s, inclinação {tilt:.1}°; diferença entre os giros {spread:.1}%; \
+         {error:+.1}% em relação ao padrão atual ({assumed:.2})"
+    );
+    report.answer(Q_SCALE, detail.clone());
+    let data = json!({
+        "counts_per_dps": [a.counts_per_dps, b.counts_per_dps],
+        "tilt_deg": [a.tilt_deg, b.tilt_deg],
+        "integrals": [a.integral, b.integral],
+    });
+    report.check("scale", "Escala (360°)", Status::from_ok(ok), detail, data);
+    Ok(())
+}
+
+/// Where one physical press showed up.
+#[derive(Default)]
+struct Press {
+    processed: Buttons,
+    pad: Buttons,
+    xinput: Vec<Button>,
+}
+
+fn buttons(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
+    println!("\nBotões: aperte cada um quando for pedido (8 s cada; sem resposta, ele é pulado).");
+    println!("O botão Xbox fica de fora, porque segurá-lo desliga o controle.");
+    let has_xinput = xinput_buttons().is_some();
+    let (mut missed, mut not_windows, mut remapped) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut standard, mut in_xinput, mut in_pad) = (0, 0, 0);
+    let mut rows = Vec::new();
+    for button in Button::ALL.into_iter().filter(|b| *b != Button::Guide) {
+        println!("   Aperte e segure um instante: {}", name(button));
+        let Some(press) = watch_press(rig, button)? else {
+            missed.push(name(button));
+            continue;
+        };
+        use Button::*;
+        let paddle = matches!(button, L4 | R4 | L5 | R5);
+        // Neither XInput nor the pad message carries Share or the paddles.
+        if !paddle && button != Share {
+            standard += 1;
+            // After an onboard remap, Windows sees the remapped button.
+            let expected = |b: Button| b == button || press.processed.contains(b);
+            let xinput = press.xinput.iter().copied().any(expected);
+            let pad = press.pad.iter().any(expected);
+            in_xinput += u32::from(xinput);
+            in_pad += u32::from(pad);
+            if !xinput {
+                not_windows.push(name(button));
+            }
+        }
+        let processed: Vec<_> = press.processed.iter().collect();
+        if processed != [button] && !(paddle && processed.is_empty()) {
+            remapped.push(format!("{} → {processed:?}", name(button)));
+        }
+        rows.push(json!({
+            "button": button, "processed": processed, "xinput": press.xinput,
+            "gip_pad": press.pad.iter().collect::<Vec<_>>(),
+        }));
+    }
+    let detail = if missed.is_empty() {
+        "todos os botões físicos chegam na telemetria".into()
+    } else {
+        format!("não detectados: {}", missed.join(", "))
+    };
+    let data = json!({ "presses": rows });
+    let status = Status::from_ok(missed.is_empty());
+    report.check("buttons", "Botões na telemetria", status, detail, data);
+
+    let mut detail = format!(
+        "durante a sessão, {in_xinput}/{standard} botões no XInput e {in_pad}/{standard} na \
+         mensagem GIP normal"
+    );
+    if !has_xinput {
+        detail.push_str("; nenhum controle XInput presente");
+    } else if !not_windows.is_empty() {
+        let _ = write!(detail, "; ausentes no XInput: {}", not_windows.join(", "));
+    }
+    let verdict = match (standard, in_xinput) {
+        (0, _) => "sem dados",
+        (all, seen) if all == seen => "SIM",
+        (_, 0) => "NÃO",
+        _ => "EM PARTE",
+    };
+    report.answer(Q_BUTTONS, format!("{verdict}: {detail}"));
+    report.check("xinput", "Botões no Windows (2.4)", Status::Info, detail, Value::Null);
+
+    let answer = if remapped.is_empty() {
+        "nenhuma diferença entre os dois grupos: ou o perfil ativo não tem remapeamento, ou eles \
+         são iguais. Para confirmar, remapeie um botão no Nexus e repita"
+            .into()
+    } else {
+        format!("os dois. O grupo processado reflete o perfil onboard: {}", remapped.join("; "))
+    };
+    report.answer(Q_PROCESSED, answer.clone());
+    report.check("processed", "Perfil onboard (2.3)", Status::Info, answer, Value::Null);
+    Ok(())
+}
+
+/// Follows one press from start to release (or at most 2 s).
+fn watch_press(rig: &mut Rig, button: Button) -> Result<Option<Press>, Stop> {
+    let mut press = Press::default();
+    let mut started: Option<Instant> = None;
+    let deadline = Instant::now() + Duration::from_secs(8);
+    loop {
+        let got = rig.next(Duration::from_millis(5))?;
+        if started.is_some() {
+            let pressed = xinput_buttons().unwrap_or_default();
+            for b in pressed {
+                if !press.xinput.contains(&b) {
+                    press.xinput.push(b);
+                }
+            }
+        }
+        match got {
+            Some(Got::Sample(s)) => {
+                let down = s.telemetry.raw_buttons.contains(button);
+                match started {
+                    None if down => started = Some(Instant::now()),
+                    Some(t) if !down || t.elapsed() > Duration::from_secs(2) => {
+                        return Ok(Some(press));
+                    }
+                    _ => {}
+                }
+                if down {
+                    press.processed =
+                        press.processed.iter().chain(s.telemetry.buttons.iter()).collect();
+                }
+            }
+            Some(Got::Pad(buttons)) if started.is_some() => {
+                press.pad = press.pad.iter().chain(buttons.iter()).collect();
+            }
+            _ => {}
+        }
+        if started.is_none() && Instant::now() >= deadline {
+            return Ok(None);
+        }
+    }
+}
+
+fn name(button: Button) -> &'static str {
+    use Button::*;
+    match button {
+        A => "A",
+        B => "B",
+        X => "X",
+        Y => "Y",
+        Lb => "LB",
+        Rb => "RB",
+        Lt => "LT (gatilho esquerdo)",
+        Rt => "RT (gatilho direito)",
+        View => "View (dois quadrados)",
+        Menu => "Menu (três linhas)",
+        L3 => "L3 (clique do analógico esquerdo)",
+        R3 => "R3 (clique do analógico direito)",
+        Guide => "Xbox",
+        Share => "Share",
+        L4 => "L4",
+        R4 => "R4",
+        L5 => "L5",
+        R5 => "R5",
+        Up => "direcional para cima",
+        Down => "direcional para baixo",
+        Left => "direcional para a esquerda",
+        Right => "direcional para a direita",
+    }
+}
+
+fn dsu_output(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
+    println!("\nTestando o servidor DSU por 5 segundos...");
+    let server = match Server::start(dsu::DEFAULT_PORT) {
+        Ok(server) => server,
+        Err(e) => {
+            let detail = format!("porta {} indisponível: {e}", dsu::DEFAULT_PORT);
+            report.check("dsu", "Servidor DSU", Status::Fail, detail, Value::Null);
+            return Ok(());
+        }
+    };
+    let (address, epoch) = (server.address(), rig.epoch());
+    let client = thread::spawn(move || -> std::io::Result<Vec<f64>> {
+        let mut client = Client::connect(address)?;
+        let end = Instant::now() + Duration::from_secs(5);
+        let mut latencies = Vec::new();
+        while Instant::now() < end {
+            if let Some(Reply::Data { pad, .. }) = client.sample(Duration::from_millis(200))? {
+                let now = epoch.elapsed().as_micros() as f64;
+                latencies.push((now - pad.timestamp_us as f64) / 1000.0);
+            }
+        }
+        Ok(latencies)
+    });
+    rig.pump(Duration::from_secs(5), |got| {
+        if let Got::Sample(s) = got {
+            server.publish(&s.pad);
+        }
+        None::<()>
+    })?;
+    let mut latencies = client.join().unwrap_or_else(|_| Ok(Vec::new()))?;
+    latencies.sort_by(f64::total_cmp);
+    let (Some(median), Some(p99)) =
+        (latencies.get(latencies.len() / 2), latencies.get(latencies.len() * 99 / 100))
+    else {
+        let detail = "o cliente não recebeu nada";
+        report.check("dsu", "Servidor DSU", Status::Fail, detail, Value::Null);
+        return Ok(());
+    };
+    let detail = format!(
+        "{} amostras em 5 s; latência até o cliente: mediana {median:.2} ms, p99 {p99:.2} ms \
+         (meta < 2 ms)",
+        latencies.len()
+    );
+    let ok = latencies.len() > 250 && *median < 2.0;
+    let data = json!({ "samples": latencies.len(), "median_ms": median, "p99_ms": p99 });
+    report.check("dsu", "Servidor DSU", Status::from_ok(ok), detail, data);
+    Ok(())
+}
+
+fn stream(rig: &Rig, report: &mut Report) {
+    let s = rig.engine.stats().summary();
+    let detail = format!(
+        "{:.1} Hz, jitter {:.1} ms, maior intervalo {:.0} ms, ~{} perdidas de {}, {} descartadas \
+         pela fila",
+        s.rate_hz,
+        s.jitter_ms,
+        s.longest_gap_ms,
+        s.lost,
+        s.samples,
+        rig.live.dropped()
+    );
+    let lost_share = s.lost as f64 / (s.samples + s.lost).max(1) as f64;
+    let ok = (58.0..67.0).contains(&s.rate_hz) && lost_share < 0.02;
+    report.check("stream", "Taxa do IMU", Status::from_ok(ok), detail, json!(s));
+
+    let status = rig.live.status().to_string();
+    report.check("channel", "Canal GIP", Status::Info, status, Value::Null);
+    let background = format!("{} suspensões durante o teste no console", rig.suspensions);
+    report.answer(Q_BACKGROUND, background);
+    if let Ok(usage) = process_usage() {
+        let memory = usage.memory_bytes as f64 / 1_048_576.0;
+        let detail = format!("{memory:.1} MB (o serviço é medido à parte)");
+        report.check("memory", "Memória do diagnóstico", Status::Info, detail, Value::Null);
+    }
+}
+
+/// The session has ended here: is the controller back to normal?
+fn after_release(keyboard: &Keyboard, report: &mut Report) -> Result<(), Stop> {
+    println!("\nSessão encerrada. Sem reconectar nada, aperte A (10 s).");
+    let end = Instant::now() + Duration::from_secs(10);
+    let mut pressed = false;
+    while !pressed && Instant::now() < end {
+        pressed = xinput_buttons().is_some_and(|b| !b.is_empty());
+        thread::sleep(Duration::from_millis(10));
+    }
+    let detail = if pressed { "responde no XInput" } else { "nenhum botão visto no XInput" };
+    let title = "Controle normal após a sessão";
+    report.check("release", title, Status::from_ok(pressed), detail, Value::Null);
+
+    if !keyboard.yes("Testar a convivência com o Nexus agora? (você vai abrir e fechar o Nexus)")?
+    {
+        let title = "Convivência com o Nexus";
+        report.check("nexus", title, Status::Skipped, "pulado", Value::Null);
+        return Ok(());
+    }
+    keyboard.ask("Abra o Nexus, espere ele reconhecer o controle e tecle Enter")?;
+    let detected = nexus_running();
+    let works = keyboard.yes("O Nexus reconheceu o controle normalmente?")?;
+    let detail = format!("processo detectado: {detected}; reconheceu o controle: {works}");
+    report.answer(Q_NEXUS, detail.clone());
+    let status = Status::from_ok(detected && works);
+    report.check("nexus", "Convivência com o Nexus", status, detail, Value::Null);
+    while nexus_running() {
+        keyboard.ask("Feche o Nexus (também na bandeja) e tecle Enter")?;
+    }
+    Ok(())
+}

@@ -1,0 +1,10 @@
+// Only the Windows channel uses the COM object outside of its tests.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub mod aggregate;
+
+#[cfg(windows)]
+pub mod channel;
+#[cfg(windows)]
+pub mod devices;
+#[cfg(windows)]
+pub mod system;

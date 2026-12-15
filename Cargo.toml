@@ -1,0 +1,38 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "tools/*"]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+g7-proto = { path = "crates/g7-proto" }
+imu = { path = "crates/imu" }
+mapper = { path = "crates/mapper" }
+dsu = { path = "crates/dsu" }
+config = { path = "crates/config" }
+engine = { path = "crates/engine" }
+win-device = { path = "crates/win-device" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+windows-core = "0.101"
+windows = "0.101"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

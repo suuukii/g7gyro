@@ -1,0 +1,23 @@
+//! Access to the controller on Windows, through the Xbox driver that is already
+//! there. Nothing here replaces a driver or takes over the USB device.
+//!
+//! All `unsafe` code lives in [`ffi`]. The COM object in `ffi::aggregate` has no
+//! Windows dependency, so its reference counting is tested on any platform.
+
+mod ffi;
+
+#[cfg(windows)]
+mod live;
+
+#[cfg(windows)]
+pub use {
+    ffi::{
+        channel::{Channel, ChannelStatus, Event, Received},
+        devices::{Device, list_devices},
+        system::{
+            ProcessUsage, ctrl_c_pressed, nexus_running, process_usage, watch_ctrl_c,
+            xinput_buttons,
+        },
+    },
+    live::{Live, LiveError},
+};
