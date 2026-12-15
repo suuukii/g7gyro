@@ -3,12 +3,12 @@
 Giroscópio e acelerômetro reais do **GameSir G7 Pro – Edição Zenless Zone Zero** no Windows, sem o
 GameSir Nexus aberto e sem alterar nada no controle.
 
-> **Estado: em construção.** A leitura do controle e a saída DSU estão escritas e testadas com dados
-> simulados, mas **ainda não foram testadas com o controle real**.
+> **Estado: em construção.** A leitura já funciona com o controle real no dongle, mas só com a janela do
+> teste em foco. **Ainda não serve para jogar.** Detalhes em [docs/HANDOFF.md](docs/HANDOFF.md).
 
 | Parte | Estado |
 |---|---|
-| Leitura do IMU (cabo e dongle) | escrita, falta testar no controle |
+| Leitura do IMU (cabo e dongle) | funciona no dongle com a janela em foco; falta o segundo plano e o cabo |
 | Calibração e mapeamento gyro → analógico/mouse | lógica pronta; as saídas virtuais vêm na fase 4 |
 | Servidor DSU (Ryujinx, Cemu, Dolphin, Eden) | pronto, falta testar nos emuladores |
 | Controle virtual, Steam, serviço do Windows, interface | não iniciados |
@@ -26,6 +26,16 @@ Para usar direto com um emulador (DSU em `127.0.0.1:26760`):
 
 ```powershell
 .\target\release\g7gyro-svc.exe --console --dump
+```
+
+## Desenvolver no Windows
+
+```powershell
+git clone -b dev https://github.com/suuukii/g7gyro.git
+cd g7gyro
+powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1   # confere e oferece instalar o que falta
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 ## Desenvolver no Mac
