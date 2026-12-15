@@ -7,6 +7,7 @@ use g7_proto::{Button, Buttons, Identity};
 use imu::{Calibration, RestMeter, TurnMeter};
 use serde_json::{Value, json};
 use std::{
+    collections::VecDeque,
     fmt::Write as _,
     fs,
     path::Path,
@@ -265,6 +266,7 @@ fn axes(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
     ];
     say!("\nAgora os eixos. Segure o controle como se fosse jogar.");
     let mut all_ok = true;
+    let mut opposite = 0;
     let mut answer = String::new();
     for (name, instruction, gyro_expected, accel_expected) in MOVES {
         rig.wait_enter("Segure o controle na horizontal, parado, e tecle")?;
@@ -296,21 +298,29 @@ fn axes(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
             None::<()>
         })?;
         let gyro_found = dominant(angle);
-        let gyro_ok = gyro_found == gyro_expected;
-        let accel_ok = accel_expected.is_none_or(|(axis, sign)| accel[axis] * sign > 0.3);
+        // Moving the wrong way is fine: gravity must then tilt the other way too.
+        let gyro_ok = gyro_found.0 == gyro_expected.0;
+        let way = gyro_found.1 * gyro_expected.1;
+        let accel_ok = accel_expected.is_none_or(|(axis, sign)| accel[axis] * sign * way > 0.3);
+        opposite += u32::from(gyro_ok && way < 0.0);
         all_ok &= gyro_ok && accel_ok;
         let detail = format!(
-            "gyro {angle:.0?}° (esperado {}, veio {}); acelerômetro {accel:.2?} g{}",
+            "gyro {angle:.0?}° (esperado {}, veio {}); acelerômetro {accel:.2?} g{}{}",
             label(gyro_expected),
             label(gyro_found),
             accel_expected.map_or(String::new(), |d| format!(" (esperado {})", label(d))),
+            if gyro_ok && way < 0.0 { "; movimento para o lado contrário, aceito" } else { "" },
         );
         let _ = write!(answer, "{name}: {} / {accel:.2?} g; ", label(gyro_found));
         let data = json!({ "angle": angle, "accel": accel });
         let title = format!("Eixo {name}");
         report.check("axes", title, Status::from_ok(gyro_ok && accel_ok), detail, data);
     }
-    let verdict = if all_ok { "confirmados (X, Y, Z sem trocas)" } else { "DIVERGEM do padrão" };
+    let verdict = match (all_ok, opposite) {
+        (false, _) => "DIVERGEM do padrão",
+        (true, 3) => "coerentes, mas os três vieram ao contrário: repita para confirmar os sinais",
+        (true, _) => "confirmados (X, Y, Z sem trocas)",
+    };
     report.answer(Q_AXES, format!("{verdict}. {answer}"));
     Ok(())
 }
@@ -325,11 +335,18 @@ fn label((axis, sign): Direction) -> String {
 }
 
 fn turns(rig: &mut Rig, bias: [f64; 3], report: &mut Report) -> Result<(), Stop> {
-    say!("\nEscala: dois giros completos com o controle apoiado na mesa.");
+    say!(
+        "\nEscala: dois giros completos com o controle APOIADO NA MESA, deslizando, sem levantar."
+    );
     say!("   Marque a posição inicial (por exemplo, alinhe com a borda da mesa).");
     let mut results = Vec::new();
-    for number in 1..=2 {
-        rig.wait_enter(&format!("Giro {number}: controle parado na posição inicial, tecle"))?;
+    for attempt in 1..=5 {
+        if results.len() == 2 {
+            break;
+        }
+        rig.wait_enter(&format!(
+            "Tentativa {attempt} de 5: controle parado na posição inicial, tecle"
+        ))?;
         say!(
             "   Gire 360° para a ESQUERDA (anti-horário, visto de cima), em uns 4 segundos, \
              e solte alinhado."
@@ -386,16 +403,23 @@ struct Press {
 }
 
 fn buttons(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
-    say!("\nBotões: aperte cada um quando for pedido (8 s cada; sem resposta, ele é pulado).");
+    say!("\nBotões: aperte cada um quando for pedido (8 s cada; os que faltarem voltam no fim).");
     say!("O botão Xbox fica de fora, porque segurá-lo desliga o controle.");
     let has_xinput = xinput_buttons().is_some();
     let (mut missed, mut not_windows, mut remapped) = (Vec::new(), Vec::new(), Vec::new());
     let (mut standard, mut in_xinput, mut in_pad) = (0, 0, 0);
     let mut rows = Vec::new();
-    for button in Button::ALL.into_iter().filter(|b| *b != Button::Guide) {
-        say!("   Aperte e segure um instante: {}", name(button));
-        let Some(press) = watch_press(rig, button)? else {
-            missed.push(name(button));
+    let mut queue: VecDeque<_> =
+        Button::ALL.into_iter().filter(|b| *b != Button::Guide).map(|b| (b, false)).collect();
+    while let Some((button, again)) = queue.pop_front() {
+        let (note, limit) = if again { (" (de novo, 20 s)", 20) } else { ("", 8) };
+        say!("   Aperte e segure um instante: {}{note}", name(button));
+        let Some(press) = watch_press(rig, button, Duration::from_secs(limit))? else {
+            if again {
+                missed.push(name(button));
+            } else {
+                queue.push_back((button, true));
+            }
             continue;
         };
         use Button::*;
@@ -462,10 +486,10 @@ fn buttons(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
 }
 
 /// Follows one press from start to release (or at most 2 s).
-fn watch_press(rig: &mut Rig, button: Button) -> Result<Option<Press>, Stop> {
+fn watch_press(rig: &mut Rig, button: Button, limit: Duration) -> Result<Option<Press>, Stop> {
     let mut press = Press::default();
     let mut started: Option<Instant> = None;
-    let deadline = Instant::now() + Duration::from_secs(8);
+    let deadline = Instant::now() + limit;
     loop {
         let got = rig.next(Duration::from_millis(5))?;
         if started.is_some() {
@@ -624,9 +648,15 @@ fn background(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
         }
         rig.next(Duration::from_millis(100))?;
     }
-    // Samples already queued must not count.
+    say!("   Fique fora desta janela até eu avisar (uns 5 s)...");
+    // Samples already queued must not count, nor any after an early return.
     count_samples(rig, Duration::from_millis(500))?;
-    let behind = count_samples(rig, Duration::from_secs(4))?;
+    let mut behind = 0;
+    let start = Instant::now();
+    while !has_focus() && start.elapsed() < Duration::from_secs(4) {
+        behind += count_samples(rig, Duration::from_millis(50))?;
+    }
+    let away = start.elapsed().as_secs_f64();
     say!("   Pronto. Agora clique de volta na janela \"g7gyro - testes\".");
     let end = Instant::now() + Duration::from_secs(30);
     while !has_focus() && Instant::now() < end {
@@ -634,14 +664,19 @@ fn background(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
     }
     let back = count_samples(rig, Duration::from_secs(4))?;
     rig.background = false;
-    let verdict = if behind > 100 { "SIM" } else { "NÃO" };
+    let verdict = match behind {
+        _ if away < 3.0 => "INCONCLUSIVO, a janela voltou ao foco antes da hora",
+        n if f64::from(n) / away > 30.0 => "SIM",
+        0 => "NÃO",
+        _ => "EM PARTE",
+    };
     let detail = format!(
-        "{verdict}: {behind} amostras em 4 s em segundo plano, {back} em 4 s de volta ao foco; \
+        "{verdict}: {behind} amostras em {away:.1} s em segundo plano, {back} em 4 s de volta ao foco; \
          {} suspensões avisadas pelo Windows",
         rig.suspensions
     );
     report.answer(Q_BACKGROUND, detail.clone());
-    let data = json!({ "background": behind, "refocused": back });
+    let data = json!({ "background": behind, "background_seconds": away, "refocused": back });
     report.check("background", TITLE, Status::Info, detail, data);
     Ok(())
 }
