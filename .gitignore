@@ -1,0 +1,32 @@
+# Claude Code (local, não versionar)
+.claude/
+
+# Rust
+target/
+**/*.rs.bk
+fuzz/artifacts/
+fuzz/corpus/
+fuzz/coverage/
+
+# Relatórios e logs de teste (ficam só no PC)
+g7gyro-reports/
+*.full.log
+*.log
+
+# Capturas brutas não anonimizadas
+captures-raw/
+*.raw.bin
+
+# Segredos e configs locais
+.env
+.env.*
+*.pfx
+*.pem
+
+# Editores / SO
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
