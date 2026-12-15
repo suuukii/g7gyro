@@ -100,6 +100,13 @@ function Get-Environment {
             }
         }
     }
+    # Os dois mudam o que o Windows entrega a um processo em segundo plano.
+    $unlock = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' `
+        -ErrorAction SilentlyContinue
+    $developer = $unlock -and $unlock.PSObject.Properties['AllowDevelopmentWithoutDevLicense'] -and
+        $unlock.AllowDevelopmentWithoutDevLicense -eq 1
+    $principal = New-Object Security.Principal.WindowsPrincipal(
+        [Security.Principal.WindowsIdentity]::GetCurrent())
     $nexus = @(Get-Process | Where-Object {
         $_.ProcessName -like 'HJC.GameSir*' -or $_.ProcessName -match 'GameSir.*Nexus' })
     return [ordered]@{
@@ -108,6 +115,8 @@ function Get-Environment {
         rustc = (& rustc --version)
         gameinput = Get-FileVersion (Join-Path $env:SystemRoot 'System32\GameInput.dll')
         nexus_running = $nexus.Count -gt 0
+        developer_mode = [bool] $developer
+        elevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
         software = @($apps)
         device_interfaces = @($interfaces | Sort-Object -Unique)
     }

@@ -18,6 +18,7 @@ pub use {
             ProcessUsage, ctrl_c_pressed, nexus_running, process_usage, watch_ctrl_c,
             xinput_buttons,
         },
+        window::{has_focus, open_window, window_write},
     },
     live::{Live, LiveError},
 };

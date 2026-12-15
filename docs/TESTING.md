@@ -44,3 +44,11 @@ Quando a compilação ou um teste falha, o fim do log aparece no próprio `repor
 `.bin` = `G7CAP\0\1\0`, seguido de registros com o tempo em µs (`u64` LE) e os 60 bytes da telemetria.
 `cargo run -p replay -- arquivo.bin` mostra as estatísticas em qualquer sistema; com `--serve`, reproduz
 o movimento em tempo real pelo DSU.
+
+## Janela de testes
+
+Os testes com o controle abrem a janela "g7gyro - testes", porque o Windows só entrega o controle a um
+programa comum enquanto a janela dele está em foco. Responda e tecle Enter **nela**. Fundo vermelho
+significa que ela perdeu o foco. Fechar a janela interrompe os testes, e o relatório é gravado mesmo assim.
+
+Enquanto o g7gyro não rodar como serviço, "Serviço em segundo plano" falha por esse mesmo motivo.

@@ -126,6 +126,11 @@ pub fn watch_ctrl_c() -> Result<()> {
     unsafe { SetConsoleCtrlHandler(Some(on_ctrl), true) }
 }
 
+/// Same effect as Ctrl+C.
+pub fn request_stop() {
+    CTRL_C.store(true, Ordering::Release);
+}
+
 pub fn ctrl_c_pressed() -> bool {
     CTRL_C.load(Ordering::Acquire)
 }

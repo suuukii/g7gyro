@@ -1,6 +1,6 @@
 use crate::{
     report::{Report, Status},
-    rig::{Got, Keyboard, Rig, Stop},
+    rig::{Got, Keyboard, Rig, Stop, say},
 };
 use dsu::{Server, client::Client, protocol::Reply};
 use g7_proto::{Button, Buttons, Identity};
@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 use win_device::{
-    Device, Live, LiveError, ctrl_c_pressed, list_devices, nexus_running, process_usage,
+    Device, Live, LiveError, ctrl_c_pressed, has_focus, list_devices, nexus_running, process_usage,
     watch_ctrl_c, xinput_buttons,
 };
 
@@ -22,15 +22,18 @@ const Q_BUTTONS: &str = "2.4 Os botões continuam chegando ao Windows durante a 
 const Q_PROCESSED: &str = "2.3 A telemetria traz os valores do perfil onboard ou os brutos?";
 const Q_AXES: &str = "2.2 Eixos e sinais do gyro/acelerômetro";
 const Q_SCALE: &str = "2.2 Escala do gyro";
-const Q_BACKGROUND: &str = "Windows suspende a entrada de um processo em segundo plano?";
+const Q_BACKGROUND: &str = "O movimento continua com outra janela em primeiro plano?";
 const Q_NEXUS: &str = "2.3 O Nexus consegue usar o controle quando o g7gyro sai da frente?";
 
 /// Returns whether every check passed. The report is written even on failure.
 pub fn run(folder: &Path, phase: u32) -> Result<bool, Box<dyn std::error::Error>> {
     watch_ctrl_c()?;
     fs::create_dir_all(folder.join("captures"))?;
-    let keyboard = Keyboard::new();
+    let (keyboard, window) = Keyboard::new();
     let mut report = Report::new();
+    if let Err(e) = window {
+        report.check("window", "Janela de testes", Status::Fail, e, Value::Null);
+    }
     if let Err(stop) = tests(folder, phase, &keyboard, &mut report) {
         let detail = format!("{stop}. {}", win_device::ChannelStatus::current());
         report.check("aborted", "Testes interrompidos", Status::Fail, detail, Value::Null);
@@ -101,9 +104,9 @@ fn watch_modes(report: &mut Report) -> Result<bool, Stop> {
     const LIMIT: Duration = Duration::from_secs(90);
     /// Some firmware shows the right identity only for an instant.
     const STABLE: Duration = Duration::from_secs(3);
-    println!("\nO controle não está no modo com giroscópio. Vamos trocar o perfil onboard:");
-    println!("   segure M e aperte Y; espere uns 10 s. Depois M+B, M+A e M+X, do mesmo jeito.");
-    println!("   NÃO use SHARE+MENU, que pode apagar remapeamentos. Acompanho por 90 s.");
+    say!("\nO controle não está no modo com giroscópio. Vamos trocar o perfil onboard:");
+    say!("   segure M e aperte Y; espere uns 10 s. Depois M+B, M+A e M+X, do mesmo jeito.");
+    say!("   NÃO use SHARE+MENU, que pode apagar remapeamentos. Acompanho por 90 s.");
     let start = Instant::now();
     let mut timeline: Vec<(f64, String)> = Vec::new();
     let mut usable_since: Option<Instant> = None;
@@ -114,7 +117,7 @@ fn watch_modes(report: &mut Report) -> Result<bool, Stop> {
         let devices = list_devices();
         let current = products(&devices).join("+");
         if timeline.last().is_none_or(|(_, last)| *last != current) {
-            println!("   {:>4.1} s: {current}", start.elapsed().as_secs_f64());
+            say!("   {:>4.1} s: {current}", start.elapsed().as_secs_f64());
             timeline.push((start.elapsed().as_secs_f64(), current));
         }
         if devices.iter().any(|d| d.started && d.identity().supports_session()) {
@@ -142,7 +145,8 @@ fn connection(
     keyboard: &Keyboard,
     report: &mut Report,
 ) -> Result<(), Stop> {
-    println!("\nAbrindo a sessão com o controle...");
+    let focused = keyboard.wait_focus(Duration::from_secs(60))?;
+    say!("\nAbrindo a sessão com o controle. Mantenha esta janela em primeiro plano...");
     let live = match Live::open(Duration::from_secs(10)) {
         Ok(live) => live,
         Err(e) => {
@@ -160,7 +164,12 @@ fn connection(
     let mut rig = Rig::new(live, &capture, keyboard)?;
     let result = session(&mut rig, phase, report);
     if let Err(Stop::Device(e)) = &result {
-        let detail = format!("{e}. {}", rig.live.status());
+        let detail = format!(
+            "{e}. janela em foco: no início={focused}, agora={}, perdeu o foco={}; {}",
+            has_focus(),
+            rig.lost_focus,
+            rig.live.status()
+        );
         report.check("session", "Sessão estável", Status::Fail, detail, Value::Null);
     }
     rig.finish()?;
@@ -202,7 +211,7 @@ fn session(rig: &mut Rig, phase: u32, report: &mut Report) -> Result<(), Stop> {
         dsu_output(rig, report)?;
     }
     stream(rig, report);
-    Ok(())
+    background(rig, report)
 }
 
 fn rest(rig: &mut Rig, report: &mut Report) -> Result<[f64; 3], Stop> {
@@ -218,7 +227,7 @@ fn rest(rig: &mut Rig, report: &mut Report) -> Result<[f64; 3], Stop> {
         })?;
         let Some(rest) = meter.finish() else { continue };
         if !rest.still {
-            println!("   O controle se mexeu; vamos tentar de novo.");
+            say!("   O controle se mexeu; vamos tentar de novo.");
             continue;
         }
         let norm = rest.accel_mean.iter().map(|v| v * v).sum::<f64>().sqrt();
@@ -254,12 +263,12 @@ fn axes(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
         ),
         ("yaw", "GIRE PARA A ESQUERDA, mantendo-o na horizontal, uns 45°", (1, 1.0), None),
     ];
-    println!("\nAgora os eixos. Segure o controle como se fosse jogar.");
+    say!("\nAgora os eixos. Segure o controle como se fosse jogar.");
     let mut all_ok = true;
     let mut answer = String::new();
     for (name, instruction, gyro_expected, accel_expected) in MOVES {
         rig.wait_enter("Segure o controle na horizontal, parado, e tecle")?;
-        println!("   {instruction} e segure nessa posição.");
+        say!("   {instruction} e segure nessa posição.");
         let mut angle = [0.0f32; 3];
         let mut last = None;
         let reached = rig.pump(Duration::from_secs(10), |got| {
@@ -316,12 +325,12 @@ fn label((axis, sign): Direction) -> String {
 }
 
 fn turns(rig: &mut Rig, bias: [f64; 3], report: &mut Report) -> Result<(), Stop> {
-    println!("\nEscala: dois giros completos com o controle apoiado na mesa.");
-    println!("   Marque a posição inicial (por exemplo, alinhe com a borda da mesa).");
+    say!("\nEscala: dois giros completos com o controle apoiado na mesa.");
+    say!("   Marque a posição inicial (por exemplo, alinhe com a borda da mesa).");
     let mut results = Vec::new();
     for number in 1..=2 {
         rig.wait_enter(&format!("Giro {number}: controle parado na posição inicial, tecle"))?;
-        println!(
+        say!(
             "   Gire 360° para a ESQUERDA (anti-horário, visto de cima), em uns 4 segundos, \
              e solte alinhado."
         );
@@ -332,14 +341,15 @@ fn turns(rig: &mut Rig, bias: [f64; 3], report: &mut Report) -> Result<(), Stop>
         })?;
         match turn {
             Some(turn) if turn.flat => {
-                println!(
+                say!(
                     "   {:.2} contagens/°/s, inclinação {:.1}°",
-                    turn.counts_per_dps, turn.tilt_deg
+                    turn.counts_per_dps,
+                    turn.tilt_deg
                 );
                 results.push(turn);
             }
-            Some(_) => println!("   O giro não ficou na horizontal; descartado."),
-            None => println!("   Giro não concluído a tempo; descartado."),
+            Some(_) => say!("   O giro não ficou na horizontal; descartado."),
+            None => say!("   Giro não concluído a tempo; descartado."),
         }
     }
     let [a, b] = results.as_slice() else {
@@ -376,14 +386,14 @@ struct Press {
 }
 
 fn buttons(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
-    println!("\nBotões: aperte cada um quando for pedido (8 s cada; sem resposta, ele é pulado).");
-    println!("O botão Xbox fica de fora, porque segurá-lo desliga o controle.");
+    say!("\nBotões: aperte cada um quando for pedido (8 s cada; sem resposta, ele é pulado).");
+    say!("O botão Xbox fica de fora, porque segurá-lo desliga o controle.");
     let has_xinput = xinput_buttons().is_some();
     let (mut missed, mut not_windows, mut remapped) = (Vec::new(), Vec::new(), Vec::new());
     let (mut standard, mut in_xinput, mut in_pad) = (0, 0, 0);
     let mut rows = Vec::new();
     for button in Button::ALL.into_iter().filter(|b| *b != Button::Guide) {
-        println!("   Aperte e segure um instante: {}", name(button));
+        say!("   Aperte e segure um instante: {}", name(button));
         let Some(press) = watch_press(rig, button)? else {
             missed.push(name(button));
             continue;
@@ -521,7 +531,7 @@ fn name(button: Button) -> &'static str {
 }
 
 fn dsu_output(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
-    println!("\nTestando o servidor DSU por 5 segundos...");
+    say!("\nTestando o servidor DSU por 5 segundos...");
     let server = match Server::start(dsu::DEFAULT_PORT) {
         Ok(server) => server,
         Err(e) => {
@@ -587,8 +597,6 @@ fn stream(rig: &Rig, report: &mut Report) {
 
     let status = rig.live.status().to_string();
     report.check("channel", "Canal GIP", Status::Info, status, Value::Null);
-    let background = format!("{} suspensões durante o teste no console", rig.suspensions);
-    report.answer(Q_BACKGROUND, background);
     if let Ok(usage) = process_usage() {
         let memory = usage.memory_bytes as f64 / 1_048_576.0;
         let detail = format!("{memory:.1} MB (o serviço é medido à parte)");
@@ -596,9 +604,68 @@ fn stream(rig: &Rig, report: &mut Report) {
     }
 }
 
+/// Counts motion samples while another program is in front, and after coming back.
+fn background(rig: &mut Rig, report: &mut Report) -> Result<(), Stop> {
+    const TITLE: &str = "Movimento em segundo plano";
+    say!("\nÚltimo teste: clique em OUTRA janela (o terminal ou a área de trabalho) e espere.");
+    rig.background = true;
+    let end = Instant::now() + Duration::from_secs(30);
+    while has_focus() {
+        if Instant::now() >= end {
+            report.check(
+                "background",
+                TITLE,
+                Status::Skipped,
+                "a janela não saiu de foco",
+                Value::Null,
+            );
+            rig.background = false;
+            return Ok(());
+        }
+        rig.next(Duration::from_millis(100))?;
+    }
+    // Samples already queued must not count.
+    count_samples(rig, Duration::from_millis(500))?;
+    let behind = count_samples(rig, Duration::from_secs(4))?;
+    say!("   Pronto. Agora clique de volta na janela \"g7gyro - testes\".");
+    let end = Instant::now() + Duration::from_secs(30);
+    while !has_focus() && Instant::now() < end {
+        count_samples(rig, Duration::from_millis(100))?;
+    }
+    let back = count_samples(rig, Duration::from_secs(4))?;
+    rig.background = false;
+    let verdict = if behind > 100 { "SIM" } else { "NÃO" };
+    let detail = format!(
+        "{verdict}: {behind} amostras em 4 s em segundo plano, {back} em 4 s de volta ao foco; \
+         {} suspensões avisadas pelo Windows",
+        rig.suspensions
+    );
+    report.answer(Q_BACKGROUND, detail.clone());
+    let data = json!({ "background": behind, "refocused": back });
+    report.check("background", TITLE, Status::Info, detail, data);
+    Ok(())
+}
+
+/// A session that went silent simply has no samples here.
+fn count_samples(rig: &mut Rig, time: Duration) -> Result<u32, Stop> {
+    let mut count = 0;
+    let result = rig.pump(time, |got| {
+        count += u32::from(matches!(got, Got::Sample(_)));
+        None::<()>
+    });
+    match result {
+        Err(Stop::Device(LiveError::Silent)) => {
+            thread::sleep(Duration::from_millis(100));
+            Ok(count)
+        }
+        Err(stop) => Err(stop),
+        Ok(_) => Ok(count),
+    }
+}
+
 /// The session has ended here: is the controller back to normal?
 fn after_release(keyboard: &Keyboard, report: &mut Report) -> Result<(), Stop> {
-    println!("\nSessão encerrada. Sem reconectar nada, aperte A (10 s).");
+    say!("\nSessão encerrada. Sem reconectar nada, aperte A (10 s).");
     let end = Instant::now() + Duration::from_secs(10);
     let mut pressed = false;
     while !pressed && Instant::now() < end {

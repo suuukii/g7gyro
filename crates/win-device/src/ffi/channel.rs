@@ -65,6 +65,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Inbox {
     sender: Mutex<Option<SyncSender<Received>>>,
     suspended: AtomicBool,
+    resumes: AtomicU32,
+    suspends: AtomicU32,
     dropped: AtomicU64,
     telemetry: AtomicU64,
     pad: AtomicU64,
@@ -149,7 +151,10 @@ impl Handler for Sink {
     }
 
     fn suspended(&self, suspended: bool) {
-        self.link.inbox.suspended.store(suspended, Ordering::Relaxed);
+        let inbox = &self.link.inbox;
+        inbox.suspended.store(suspended, Ordering::Relaxed);
+        let count = if suspended { &inbox.suspends } else { &inbox.resumes };
+        count.fetch_add(1, Ordering::Relaxed);
         self.link.inbox.push(Event::Suspended(suspended));
     }
 
@@ -317,8 +322,10 @@ impl Channel {
         let inbox = &self.0.inbox;
         ChannelStatus {
             inbox: format!(
-                "suspended={}; telemetry={}; pad={}; other={} (last class/id/length {:?}); dropped={}",
+                "suspended={} ({} suspends, {} resumes); telemetry={}; pad={}; other={} (last class/id/length {:?}); dropped={}",
                 inbox.suspended.load(Ordering::Relaxed),
+                inbox.suspends.load(Ordering::Relaxed),
+                inbox.resumes.load(Ordering::Relaxed),
                 inbox.telemetry.load(Ordering::Relaxed),
                 inbox.pad.load(Ordering::Relaxed),
                 inbox.other.load(Ordering::Relaxed),
