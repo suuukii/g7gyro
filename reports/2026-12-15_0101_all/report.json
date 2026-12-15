@@ -1,0 +1,586 @@
+{
+    "schema":  1,
+    "commit":  "33a14e1 feat(diag): run guided tests in a focused window and measure background input",
+    "phase":  0,
+    "date":  "2026-12-15T01:05:54",
+    "passed":  false,
+    "steps":  [
+                  {
+                      "id":  "build",
+                      "title":  "Compilação",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  20
+                  },
+                  {
+                      "id":  "test",
+                      "title":  "Testes automáticos",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  12
+                  },
+                  {
+                      "id":  "clippy",
+                      "title":  "Clippy",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  7.7
+                  },
+                  {
+                      "id":  "fmt",
+                      "title":  "Formatação",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  0.3
+                  }
+              ],
+    "environment":  {
+                        "windows":  "26H2 (build 26300.10248)",
+                        "architecture":  "AMD64",
+                        "rustc":  "rustc 1.100.1 (20ddd0171 2026-11-25)",
+                        "gameinput":  "0.2309.26100.10248",
+                        "nexus_running":  false,
+                        "developer_mode":  false,
+                        "elevated":  false,
+                        "software":  [
+                                         "Microsoft GameInput 4.0.306.0"
+                                     ],
+                        "device_interfaces":  [
+                                                  "{020bc73c-0dca-4ee3-96d5-ab006ada5938} 105D",
+                                                  "{020bc73c-0dca-4ee3-96d5-ab006ada5938} 105E",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 0575\u0026MI_01\u0026Col03",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 105F\u0026MI_01\u0026Col03",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 6700\u0026MI_01\u0026Col03",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 6701\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col04",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col04",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_00\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col04",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_00\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col04",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 0575\u0026MI_01\u0026Col01",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 105F\u0026MI_01\u0026Col01",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 6700\u0026MI_01\u0026Col01",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 6701\u0026MI_01\u0026Col01",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 0575",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 105D",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 105E",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 105F",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 6700",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 6701",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 0575\u0026MI_00",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 105F\u0026MI_00",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 6700\u0026MI_00\u0026IG_00",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 6701\u0026MI_00\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 0575\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 105F\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 6700\u0026MI_00\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 6701\u0026MI_00\u0026IG_00"
+                                              ]
+                    },
+    "hardware":  {
+                     "schema":  1,
+                     "checks":  [
+                                    {
+                                        "link":  "geral",
+                                        "id":  "devices",
+                                        "title":  "Controle detectado",
+                                        "status":  "pass",
+                                        "detail":  "PIDs presentes: 105E",
+                                        "data":  {
+                                                     "products":  [
+                                                                      "105E"
+                                                                  ]
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "telemetry",
+                                        "title":  "Telemetria 0x10 recebida",
+                                        "status":  "pass",
+                                        "detail":  "sim; bateria 98%, carregando: false"
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "rest",
+                                        "title":  "Repouso",
+                                        "status":  "pass",
+                                        "detail":  "bias [0.4, -0.4, -0.2] contagens, ruído [1.8, 2.0, 1.7], aceleração média [116, 8155, -65] (|a| = 8157; 8192 = 1 g)",
+                                        "data":  {
+                                                     "accel":  [
+                                                                   116.01063829787235,
+                                                                   8155.45744680851,
+                                                                   -64.59042553191489
+                                                               ],
+                                                     "bias":  [
+                                                                  0.39893617021276595,
+                                                                  -0.3882978723404255,
+                                                                  -0.15425531914893617
+                                                              ],
+                                                     "noise":  [
+                                                                   1.8466182248278022,
+                                                                   1.979488241568035,
+                                                                   1.7143428052641831
+                                                               ],
+                                                     "samples":  188
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "axes",
+                                        "title":  "Eixo pitch",
+                                        "status":  "pass",
+                                        "detail":  "gyro [31, 0, -2]° (esperado +X, veio +X); acelerômetro [-0.01, -0.09, -1.14] g (esperado -Z)",
+                                        "data":  {
+                                                     "accel":  [
+                                                                   -0.01123046875,
+                                                                   -0.08935546875,
+                                                                   -1.1436767578125
+                                                               ],
+                                                     "angle":  [
+                                                                   31.445724487304688,
+                                                                   0.3019605278968811,
+                                                                   -1.6029232740402222
+                                                               ]
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "axes",
+                                        "title":  "Eixo roll",
+                                        "status":  "fail",
+                                        "detail":  "gyro [-3, 2, -30]° (esperado +Z, veio -Z); acelerômetro [-0.47, 0.89, -0.09] g (esperado +X)",
+                                        "data":  {
+                                                     "accel":  [
+                                                                   -0.4732666015625,
+                                                                   0.88525390625,
+                                                                   -0.0863037109375
+                                                               ],
+                                                     "angle":  [
+                                                                   -3.2445435523986816,
+                                                                   1.8158986568450928,
+                                                                   -30.048219680786133
+                                                               ]
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "axes",
+                                        "title":  "Eixo yaw",
+                                        "status":  "fail",
+                                        "detail":  "gyro [-7, -30, 4]° (esperado +Y, veio -Y); acelerômetro [-0.04, 1.00, -0.08] g",
+                                        "data":  {
+                                                     "accel":  [
+                                                                   -0.0438232421875,
+                                                                   0.995361328125,
+                                                                   -0.0811767578125
+                                                               ],
+                                                     "angle":  [
+                                                                   -6.79155969619751,
+                                                                   -30.401451110839844,
+                                                                   3.9784791469573975
+                                                               ]
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "scale",
+                                        "title":  "Escala (360°)",
+                                        "status":  "fail",
+                                        "detail":  "faltaram giros válidos"
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "buttons",
+                                        "title":  "Botões na telemetria",
+                                        "status":  "fail",
+                                        "detail":  "não detectados: LB",
+                                        "data":  {
+                                                     "presses":  [
+                                                                     {
+                                                                         "button":  "a",
+                                                                         "gip_pad":  [
+                                                                                         "a"
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "a"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "a"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "b",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "b"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "b"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "x",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "x"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "x"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "y",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "y"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "y"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "rb",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "rb"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "rb"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "lt",
+                                                                         "gip_pad":  [
+                                                                                         "lt"
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "lt"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "lt"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "rt",
+                                                                         "gip_pad":  [
+                                                                                         "rt"
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "rt"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "rt"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "view",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "view"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "view"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "menu",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "menu"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "menu"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "l3",
+                                                                         "gip_pad":  [
+                                                                                         "l3"
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "l3"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "l3"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "r3",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "r3"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "r3"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "share",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "share"
+                                                                                       ],
+                                                                         "xinput":  [
+
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "l4",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+
+                                                                                       ],
+                                                                         "xinput":  [
+
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "r4",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+
+                                                                                       ],
+                                                                         "xinput":  [
+
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "l5",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+
+                                                                                       ],
+                                                                         "xinput":  [
+
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "r5",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+
+                                                                                       ],
+                                                                         "xinput":  [
+
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "up",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "up"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "up"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "down",
+                                                                         "gip_pad":  [
+                                                                                         "down"
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "down"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "down"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "left",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "left"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "left"
+                                                                                    ]
+                                                                     },
+                                                                     {
+                                                                         "button":  "right",
+                                                                         "gip_pad":  [
+
+                                                                                     ],
+                                                                         "processed":  [
+                                                                                           "right"
+                                                                                       ],
+                                                                         "xinput":  [
+                                                                                        "right"
+                                                                                    ]
+                                                                     }
+                                                                 ]
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "xinput",
+                                        "title":  "Botões no Windows (2.4)",
+                                        "status":  "info",
+                                        "detail":  "durante a sessão, 15/15 botões no XInput e 5/15 na mensagem GIP normal"
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "processed",
+                                        "title":  "Perfil onboard (2.3)",
+                                        "status":  "info",
+                                        "detail":  "nenhuma diferença entre os dois grupos: ou o perfil ativo não tem remapeamento, ou eles são iguais. Para confirmar, remapeie um botão no Nexus e repita"
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "dsu",
+                                        "title":  "Servidor DSU",
+                                        "status":  "pass",
+                                        "detail":  "313 amostras em 5 s; latência até o cliente: mediana 0.10 ms, p99 0.17 ms (meta \u003c 2 ms)",
+                                        "data":  {
+                                                     "median_ms":  0.102,
+                                                     "p99_ms":  0.166,
+                                                     "samples":  313
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "stream",
+                                        "title":  "Taxa do IMU",
+                                        "status":  "pass",
+                                        "detail":  "62.5 Hz, jitter 1.0 ms, maior intervalo 20 ms, ~0 perdidas de 10952, 0 descartadas pela fila",
+                                        "data":  {
+                                                     "jitter_ms":  1.0144244859241367,
+                                                     "longest_gap_ms":  20.143,
+                                                     "lost":  0,
+                                                     "rate_hz":  62.49965218515479,
+                                                     "samples":  10952
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "channel",
+                                        "title":  "Canal GIP",
+                                        "status":  "info",
+                                        "detail":  "factory: calls=1; by product id=false; ignored=0; controllers=1; last product=105E; last error=none; missing interfaces=[]; input: suspended=false (1 suspends, 2 resumes); telemetry=10952; pad=1404; other=0 (last class/id/length None); dropped=0"
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "memory",
+                                        "title":  "Memória do diagnóstico",
+                                        "status":  "info",
+                                        "detail":  "19.8 MB (o serviço é medido à parte)"
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "background",
+                                        "title":  "Movimento em segundo plano",
+                                        "status":  "info",
+                                        "detail":  "SIM: 175 amostras em 4 s em segundo plano, 250 em 4 s de volta ao foco; 2 suspensões avisadas pelo Windows",
+                                        "data":  {
+                                                     "background":  175,
+                                                     "refocused":  250
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "release",
+                                        "title":  "Controle normal após a sessão",
+                                        "status":  "pass",
+                                        "detail":  "responde no XInput"
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "nexus",
+                                        "title":  "Convivência com o Nexus",
+                                        "status":  "pass",
+                                        "detail":  "processo detectado: true; reconheceu o controle: true"
+                                    }
+                                ],
+                     "answers":  [
+                                     {
+                                         "link":  "dongle",
+                                         "question":  "2.2 Eixos e sinais do gyro/acelerômetro",
+                                         "answer":  "DIVERGEM do padrão. pitch: +X / [-0.01, -0.09, -1.14] g; roll: -Z / [-0.47, 0.89, -0.09] g; yaw: -Y / [-0.04, 1.00, -0.08] g; "
+                                     },
+                                     {
+                                         "link":  "dongle",
+                                         "question":  "2.4 Os botões continuam chegando ao Windows durante a sessão?",
+                                         "answer":  "SIM: durante a sessão, 15/15 botões no XInput e 5/15 na mensagem GIP normal"
+                                     },
+                                     {
+                                         "link":  "dongle",
+                                         "question":  "2.3 A telemetria traz os valores do perfil onboard ou os brutos?",
+                                         "answer":  "nenhuma diferença entre os dois grupos: ou o perfil ativo não tem remapeamento, ou eles são iguais. Para confirmar, remapeie um botão no Nexus e repita"
+                                     },
+                                     {
+                                         "link":  "dongle",
+                                         "question":  "O movimento continua com outra janela em primeiro plano?",
+                                         "answer":  "SIM: 175 amostras em 4 s em segundo plano, 250 em 4 s de volta ao foco; 2 suspensões avisadas pelo Windows"
+                                     },
+                                     {
+                                         "link":  "dongle",
+                                         "question":  "2.3 O Nexus consegue usar o controle quando o g7gyro sai da frente?",
+                                         "answer":  "processo detectado: true; reconheceu o controle: true"
+                                     }
+                                 ]
+                 },
+    "service":  {
+                    "cpu_percent_of_one_core":  0.7796947273334933,
+                    "dropped_by_queue":  0,
+                    "latency_ms":  {
+                                       "mean":  0.0,
+                                       "worst":  0.0
+                                   },
+                    "memory_mb":  14.64453125,
+                    "seconds":  20.0398944,
+                    "stream":  {
+                                   "jitter_ms":  0.0,
+                                   "longest_gap_ms":  0.0,
+                                   "lost":  0,
+                                   "rate_hz":  0.0,
+                                   "samples":  0
+                               },
+                    "probe_ok":  false
+                }
+}

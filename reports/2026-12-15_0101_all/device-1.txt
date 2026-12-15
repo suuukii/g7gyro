@@ -1,0 +1,20 @@
+Device {
+    instance: "USB\\VID_3537&PID_105E\\***",
+    product: 4190,
+    started: true,
+    problem: 0,
+    driver: "dc1-controller",
+    hardware_ids: [
+        "USB\\VID_3537&PID_105E&REV_0615",
+        "USB\\VID_3537&PID_105E",
+    ],
+    compatible_ids: [
+        "USB\\MS_COMP_XGIP10",
+        "USB\\COMPAT_VID_3537&Class_FF&SubClass_47&Prot_D0",
+        "USB\\COMPAT_VID_3537&Class_FF&SubClass_47",
+        "USB\\COMPAT_VID_3537&Class_FF",
+        "USB\\Class_FF&SubClass_47&Prot_D0",
+        "USB\\Class_FF&SubClass_47",
+        "USB\\Class_FF",
+    ],
+}
