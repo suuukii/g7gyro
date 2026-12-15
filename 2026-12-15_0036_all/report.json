@@ -1,0 +1,160 @@
+{
+    "schema":  1,
+    "commit":  "0a3510d docs: describe the protocol, security model and testing",
+    "phase":  0,
+    "date":  "2026-12-15T00:39:17",
+    "passed":  false,
+    "steps":  [
+                  {
+                      "id":  "build",
+                      "title":  "Compilação",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  44.7
+                  },
+                  {
+                      "id":  "test",
+                      "title":  "Testes automáticos",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  29.6
+                  },
+                  {
+                      "id":  "clippy",
+                      "title":  "Clippy",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  9.6
+                  },
+                  {
+                      "id":  "fmt",
+                      "title":  "Formatação",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  0.6
+                  }
+              ],
+    "environment":  {
+                        "windows":  "26H2 (build 26300.10248)",
+                        "architecture":  "AMD64",
+                        "rustc":  "rustc 1.100.1 (20ddd0171 2026-11-25)",
+                        "gameinput":  "0.2309.26100.10248",
+                        "nexus_running":  false,
+                        "software":  [
+                                         "Microsoft GameInput 4.0.306.0"
+                                     ],
+                        "device_interfaces":  [
+                                                  "{020bc73c-0dca-4ee3-96d5-ab006ada5938} 105D",
+                                                  "{020bc73c-0dca-4ee3-96d5-ab006ada5938} 105E",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 0575\u0026MI_01\u0026Col03",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 105F\u0026MI_01\u0026Col03",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 6700\u0026MI_01\u0026Col03",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 6701\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col04",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col04",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_00\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col04",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_00\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col04",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 0575\u0026MI_01\u0026Col01",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 105F\u0026MI_01\u0026Col01",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 6700\u0026MI_01\u0026Col01",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 6701\u0026MI_01\u0026Col01",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 0575",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 105D",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 105E",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 105F",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 6700",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 6701",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 0575\u0026MI_00",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 105F\u0026MI_00",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 6700\u0026MI_00\u0026IG_00",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 6701\u0026MI_00\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 0575\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 105F\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 6700\u0026MI_00\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 6701\u0026MI_00\u0026IG_00"
+                                              ]
+                    },
+    "hardware":  {
+                     "schema":  1,
+                     "checks":  [
+                                    {
+                                        "link":  "geral",
+                                        "id":  "devices",
+                                        "title":  "Controle detectado",
+                                        "status":  "fail",
+                                        "detail":  "PIDs presentes: 6701 — nenhum G7 Pro ZZZ (105D/105E) encontrado",
+                                        "data":  {
+                                                     "products":  [
+                                                                      "6701"
+                                                                  ]
+                                                 }
+                                    },
+                                    {
+                                        "link":  "geral",
+                                        "id":  "open",
+                                        "title":  "Abrir o canal GIP",
+                                        "status":  "fail",
+                                        "detail":  "Windows error 0x80070490: Elemento não encontrado.. factory: calls=0; by product id=true; ignored=0; controllers=0; last product=0000; last error=none; missing interfaces=[]"
+                                    },
+                                    {
+                                        "link":  "geral",
+                                        "id":  "devices",
+                                        "title":  "Controle detectado",
+                                        "status":  "fail",
+                                        "detail":  "PIDs presentes: 6701 — nenhum G7 Pro ZZZ (105D/105E) encontrado",
+                                        "data":  {
+                                                     "products":  [
+                                                                      "6701"
+                                                                  ]
+                                                 }
+                                    },
+                                    {
+                                        "link":  "geral",
+                                        "id":  "open",
+                                        "title":  "Abrir o canal GIP",
+                                        "status":  "fail",
+                                        "detail":  "Windows error 0x80070490: Elemento não encontrado.. factory: calls=0; by product id=true; ignored=0; controllers=0; last product=0000; last error=none; missing interfaces=[]"
+                                    }
+                                ],
+                     "answers":  [
+
+                                 ]
+                 },
+    "service":  {
+                    "cpu_percent_of_one_core":  0.6876935083952987,
+                    "dropped_by_queue":  0,
+                    "latency_ms":  {
+                                       "mean":  0.0,
+                                       "worst":  0.0
+                                   },
+                    "memory_mb":  12.78515625,
+                    "seconds":  20.4487898,
+                    "stream":  {
+                                   "jitter_ms":  0.0,
+                                   "longest_gap_ms":  0.0,
+                                   "lost":  0,
+                                   "rate_hz":  0.0,
+                                   "samples":  0
+                               },
+                    "probe_ok":  false
+                }
+}

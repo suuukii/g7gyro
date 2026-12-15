@@ -1,0 +1,138 @@
+Device {
+    instance: "HID\\VID_3537&PID_6701&MI_01&Col04\\***",
+    product: 26369,
+    started: true,
+    problem: 0,
+    driver: "",
+    hardware_ids: [
+        "HID\\VID_3537&PID_6701&REV_0615&MI_01&Col04",
+        "HID\\VID_3537&PID_6701&MI_01&Col04",
+        "HID\\VID_3537&UP:FFF0_U:0040",
+        "HID_DEVICE_UP:FFF0_U:0040",
+        "HID_DEVICE_UPR:FF00-FFFF",
+        "HID_DEVICE",
+    ],
+    compatible_ids: [],
+}
+Device {
+    instance: "USB\\VID_3537&PID_6701&MI_00\\***",
+    product: 26369,
+    started: true,
+    problem: 0,
+    driver: "HidUsb",
+    hardware_ids: [
+        "USB\\VID_3537&PID_6701&REV_0615&MI_00",
+        "USB\\VID_3537&PID_6701&MI_00",
+    ],
+    compatible_ids: [
+        "USB\\COMPAT_VID_3537&Class_03&SubClass_00&Prot_00",
+        "USB\\COMPAT_VID_3537&Class_03&SubClass_00",
+        "USB\\COMPAT_VID_3537&Class_03",
+        "USB\\Class_03&SubClass_00&Prot_00",
+        "USB\\Class_03&SubClass_00",
+        "USB\\Class_03",
+    ],
+}
+Device {
+    instance: "HID\\VID_3537&PID_6701&MI_01&Col01\\***",
+    product: 26369,
+    started: true,
+    problem: 0,
+    driver: "kbdhid",
+    hardware_ids: [
+        "HID\\VID_3537&PID_6701&REV_0615&MI_01&Col01",
+        "HID\\VID_3537&PID_6701&MI_01&Col01",
+        "HID\\VID_3537&UP:0001_U:0006",
+        "HID_DEVICE_SYSTEM_KEYBOARD",
+        "HID_DEVICE_UP:0001_U:0006",
+        "HID_DEVICE",
+    ],
+    compatible_ids: [],
+}
+Device {
+    instance: "USB\\VID_3537&PID_6701&MI_01\\***",
+    product: 26369,
+    started: true,
+    problem: 0,
+    driver: "HidUsb",
+    hardware_ids: [
+        "USB\\VID_3537&PID_6701&REV_0615&MI_01",
+        "USB\\VID_3537&PID_6701&MI_01",
+    ],
+    compatible_ids: [
+        "USB\\COMPAT_VID_3537&Class_03&SubClass_00&Prot_00",
+        "USB\\COMPAT_VID_3537&Class_03&SubClass_00",
+        "USB\\COMPAT_VID_3537&Class_03",
+        "USB\\Class_03&SubClass_00&Prot_00",
+        "USB\\Class_03&SubClass_00",
+        "USB\\Class_03",
+    ],
+}
+Device {
+    instance: "HID\\VID_3537&PID_6701&MI_00&IG_00\\***",
+    product: 26369,
+    started: true,
+    problem: 0,
+    driver: "",
+    hardware_ids: [
+        "HID\\VID_3537&PID_6701&REV_0615&MI_00",
+        "HID\\VID_3537&PID_6701&MI_00",
+        "HID\\VID_3537&UP:0001_U:0005",
+        "HID_DEVICE_SYSTEM_GAME",
+        "HID_DEVICE_UP:0001_U:0005",
+        "HID_DEVICE",
+    ],
+    compatible_ids: [],
+}
+Device {
+    instance: "HID\\VID_3537&PID_6701&MI_01&Col02\\***",
+    product: 26369,
+    started: true,
+    problem: 0,
+    driver: "",
+    hardware_ids: [
+        "HID\\VID_3537&PID_6701&REV_0615&MI_01&Col02",
+        "HID\\VID_3537&PID_6701&MI_01&Col02",
+        "HID\\VID_3537&UP:000C_U:0001",
+        "HID_DEVICE_SYSTEM_CONSUMER",
+        "HID_DEVICE_UP:000C_U:0001",
+        "HID_DEVICE",
+    ],
+    compatible_ids: [],
+}
+Device {
+    instance: "HID\\VID_3537&PID_6701&MI_01&Col03\\***",
+    product: 26369,
+    started: true,
+    problem: 0,
+    driver: "mouhid",
+    hardware_ids: [
+        "HID\\VID_3537&PID_6701&REV_0615&MI_01&Col03",
+        "HID\\VID_3537&PID_6701&MI_01&Col03",
+        "HID\\VID_3537&UP:0001_U:0002",
+        "HID_DEVICE_SYSTEM_MOUSE",
+        "HID_DEVICE_UP:0001_U:0002",
+        "HID_DEVICE",
+    ],
+    compatible_ids: [],
+}
+Device {
+    instance: "USB\\VID_3537&PID_6701\\***",
+    product: 26369,
+    started: true,
+    problem: 0,
+    driver: "usbccgp",
+    hardware_ids: [
+        "USB\\VID_3537&PID_6701&REV_0615",
+        "USB\\VID_3537&PID_6701",
+    ],
+    compatible_ids: [
+        "USB\\COMPAT_VID_3537&DevClass_00&SubClass_00&Prot00",
+        "USB\\COMPAT_VID_3537&DevClass_00&SubClass_00",
+        "USB\\COMPAT_VID_3537&DevClass_00",
+        "USB\\DevClass_00&SubClass_00&Prot_00",
+        "USB\\DevClass_00&SubClass_00",
+        "USB\\DevClass_00",
+        "USB\\COMPOSITE",
+    ],
+}
