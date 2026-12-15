@@ -1,7 +1,7 @@
 # Protocolo
 
-O que se sabe do protocolo e de onde veio cada informação. No controle do projeto, só as identidades USB
-foram observadas até agora (relatórios em `reports/`); a coluna "Evidência" diz em que controle foi observado.
+O que se sabe do protocolo e de onde veio cada informação. No controle do projeto, só o
+dongle foi testado até agora (relatórios em `reports/`); a coluna "Evidência" diz em que controle foi observado.
 
 ## Identidades USB (VID `3537`)
 
@@ -82,23 +82,37 @@ físico.
 
 | Item | Valor padrão | Origem |
 |---|---|---|
-| Gyro | 14,29 contagens/°/s | InputBridge, medido em outra edição (o g7motion diz 16) |
-| Inclinação do gyro | 8,1° em torno de X | InputBridge |
-| Acelerômetro | 8192 contagens/g | InputBridge, g7ctl |
-| Eixos | X arfagem, Y guinada, Z rolagem, como no DS4 | InputBridge |
+| Gyro | 16 contagens/°/s | medido na ZZZ do projeto (abaixo); o g7motion também diz 16. O InputBridge mediu 14,29 em outra edição |
+| Inclinação do gyro | 8,1° em torno de X | InputBridge; **não confirmada** na ZZZ |
+| Acelerômetro | 8192 contagens/g | medido na ZZZ: 8157 em repouso |
+| Eixos | X arfagem, Y guinada, Z rolagem, como no DS4 | medido na ZZZ, sem trocas nem inversões |
+
+A escala saiu da captura `2026-12-15_0101_all`, comparando a gravidade entre poses paradas com a rotação
+que o gyro acumulou no caminho. Isso não depende da direção do movimento. Com 14,29, o erro típico foi de
+3 a 4°; com 16, de 1,2 a 1,7° (o melhor ajuste ficou entre 16 e 16,6). Os dados não bastam para a
+inclinação: entre -2° e 10° o erro quase não muda. Falta o giro de 360° apoiado na mesa.
 
 Dentro do g7gyro, tudo segue a convenção do SDL: X para a direita, Y para cima, Z para o jogador,
 rotações pela regra da mão direita. Em repouso na mesa, Y = +1 g. Na saída DSU: aceleração
 `(-x, -y, -z)` e gyro `(x, -y, -z)`. Os sinais foram derivados do cliente do Dolphin e conferem com o
 mapeamento do sc2dsu para o Eden/Yuzu.
 
-## O que o relatório de teste vai responder
+## O que os relatórios responderam (dongle, `2026-12-15_0101_all`)
 
-- Os botões chegam ao Windows (XInput) durante a sessão? O InputBridge indica que sim, pois o driver
-  Xbox continua ativo.
+- **Os botões continuam no XInput durante a sessão:** 15 de 15 testados (LB não foi apertado a tempo).
+  Share e L4/R4/L5/R5 só existem na telemetria.
+- **A telemetria traz os dois grupos,** processado e bruto. Sem remapeamento, L4/R4/L5/R5 aparecem só no
+  bruto. Falta ver um botão remapeado no Nexus mudar o grupo processado.
+- **Taxa:** 62,5 Hz, jitter de 1,0 ms, nenhuma perda em 10.952 amostras.
+- **Saída:** o controle volta ao XInput sem reconectar, e o Nexus o reconhece depois.
 - **Entrada em segundo plano.** Num console comum, o Windows chamou a factory com a `105E` e aceitou os
   envios, mas não entregou nenhuma mensagem, nem a de botões (`2026-12-15_0053_all`). Causa provável: o
   `Windows.Gaming.Input` só entrega entrada ao processo dono da janela em foco, e a do console é do
   terminal. O G7Bridge documenta duas exceções: `LocalSystem`, ou administrador com Modo Desenvolvedor.
-  O `g7gyro-diag` agora abre uma janela própria e mede os dois casos (com e sem foco).
-- Eixos, escala, taxa real, retorno ao normal e convivência com o Nexus.
+  Com uma janela própria em foco, tudo chegou; minutos depois, o serviço sem janela recebeu zero de novo.
+  Ao perder o foco, o Windows avisou a suspensão e o fluxo parou (cortes de 2,4 s e 1,8 s). O "SIM" desse
+  relatório não vale: o teste não conferia se a janela já tinha voltado ao foco.
+
+## Em aberto
+
+- Cabo (`105D`), inclinação do gyro e entrada em segundo plano como `LocalSystem`.
