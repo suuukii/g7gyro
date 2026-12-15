@@ -71,6 +71,7 @@ dependencies = [
  "engine",
  "g7-proto",
  "serde_json",
+ "virtual-pad",
  "win-device",
 ]
 
@@ -263,6 +264,24 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "virtual-pad"
+version = "0.1.0"
+dependencies = [
+ "g7-proto",
+ "imu",
+]
+
+[[package]]
+name = "virtual-pad-test"
+version = "0.1.0"
+dependencies = [
+ "g7-proto",
+ "imu",
+ "virtual-pad",
+ "win-device",
+]
 
 [[package]]
 name = "win-device"

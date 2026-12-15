@@ -32,6 +32,7 @@ pub enum Identity {
     HidGame,
     /// Native identity without the vendor protocol.
     Native,
+    /// Not seen before. A firmware update may have given the controller a new id.
     Other,
 }
 
@@ -47,8 +48,27 @@ impl Identity {
         }
     }
 
-    /// Whether the telemetry session can be opened on this identity.
-    pub const fn supports_session(self) -> bool {
-        matches!(self, Self::ZzzWired | Self::ZzzDongle)
+    /// Whether a telemetry session is worth trying. An id that is not [known](Self::is_known)
+    /// must still prove itself by sending motion data.
+    pub const fn may_have_session(self) -> bool {
+        matches!(self, Self::ZzzWired | Self::ZzzDongle | Self::Other)
+    }
+
+    pub const fn is_known(self) -> bool {
+        !matches!(self, Self::Other)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_ids_are_tried_but_modes_without_motion_are_not() {
+        let tried = |product| Identity::from_product(product).may_have_session();
+        assert!([0x105D, 0x105E, 0x1060, 0x2000].into_iter().all(tried));
+        assert!(![0x100A, 0x105F, 0x6700, 0x6701, 0x1022].into_iter().any(tried));
+        assert!(Identity::from_product(0x105E).is_known());
+        assert!(!Identity::from_product(0x1060).is_known());
     }
 }

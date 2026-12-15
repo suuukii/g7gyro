@@ -69,9 +69,12 @@ fn devices(folder: &Path, round: u32, report: &mut Report) -> Result<bool, Stop>
         let _ = writeln!(text, "{d:#?}");
     }
     fs::write(folder.join(format!("device-{round}.txt")), &text)?;
-    let usable = devices.iter().any(|d| d.started && d.identity().supports_session());
+    let usable = devices.iter().any(|d| d.started && d.identity().may_have_session());
     let products = products(&devices);
     let mut detail = format!("PIDs presentes: {}", products.join(", "));
+    if devices.iter().any(|d| !d.identity().is_known()) {
+        detail.push_str(" (há um PID desconhecido, que será testado)");
+    }
     if !usable {
         let without_imu = [Identity::XInputComposite, Identity::HidGame];
         let advice = if devices.iter().any(|d| without_imu.contains(&d.identity())) {
@@ -121,7 +124,7 @@ fn watch_modes(report: &mut Report) -> Result<bool, Stop> {
             say!("   {:>4.1} s: {current}", start.elapsed().as_secs_f64());
             timeline.push((start.elapsed().as_secs_f64(), current));
         }
-        if devices.iter().any(|d| d.started && d.identity().supports_session()) {
+        if devices.iter().any(|d| d.started && d.identity().may_have_session()) {
             if usable_since.get_or_insert_with(Instant::now).elapsed() >= STABLE {
                 break;
             }
@@ -158,7 +161,8 @@ fn connection(
     };
     let (link, file) = match live.identity() {
         Identity::ZzzWired => ("cabo", "cable"),
-        _ => ("dongle", "dongle"),
+        Identity::ZzzDongle => ("dongle", "dongle"),
+        _ => ("PID novo", "new-id"),
     };
     report.set_link(link);
     let capture = folder.join("captures").join(format!("{file}-{round}.bin"));

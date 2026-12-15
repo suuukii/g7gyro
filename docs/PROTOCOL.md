@@ -14,6 +14,10 @@ dongle foi testado até agora (relatórios em `reports/`); a coluna "Evidência"
 | `6700`, `6701` | modo de jogo HID, sem canal de movimento | `6701` no controle do projeto (rev. 6.15); cabo = `6700`, dongle = `6701`, firmware 2.55 de outra edição (gamesir-linux-tools #88) | explica como sair |
 | `1022` | nativo, sem protocolo vendor | g7ctl | explica como sair |
 
+- **PID desconhecido da GameSir** (por exemplo, depois de uma atualização de firmware): o g7gyro abre a
+  sessão e só aceita o controle se, em 3 s, chegar telemetria no formato abaixo com cerca de 1 g no
+  acelerômetro. Os PIDs conhecidos têm prioridade, e os modos sem giroscópio continuam recusados. Coberto só
+  por testes de unidade: nunca vimos um PID novo de verdade.
 - `100A` não é um "modo": aparece quando o perfil onboard ativo usa teclado/mouse ou 1000 Hz. Trocar de
   perfil basta. O handshake `"gamesirapp"` também tira o controle desse estado, mas o reenumera no USB.
   O g7gyro não o envia; `105D`/`105E` não precisam dele, segundo as observações em `109B` e `1004`.
@@ -113,6 +117,13 @@ mapeamento do sc2dsu para o Eden/Yuzu.
   Ao perder o foco, o Windows avisou a suspensão e o fluxo parou (cortes de 2,4 s e 1,8 s). O "SIM" desse
   relatório não vale: o teste não conferia se a janela já tinha voltado ao foco.
 
+- **Como `LocalSystem`, a entrada chega sem foco** (2026-12-15, commit `4e6654c`, dongle, sem Modo
+  Desenvolvedor). O `g7gyro-svc --console` sem mudanças, numa tarefa agendada temporária e sem janela,
+  recebeu 1.871 amostras em 30 s com o controle parado (62,5 Hz, nenhuma perda) e 1.865 com ele em movimento
+  (62,4 Hz, 1 perda). Giro e aceleração variaram nos três eixos. Outro processo, como usuário comum, viu no
+  XInput A, B, X, Y, LB, RB, R3, View, Menu e o direcional. Não foi testado com um jogo aberto.
+
 ## Em aberto
 
-- Cabo (`105D`), inclinação do gyro e entrada em segundo plano como `LocalSystem`.
+- Cabo (`105D`) e inclinação do gyro.
+- Como `LocalSystem`: convivência com um jogo em foco.

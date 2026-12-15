@@ -13,9 +13,11 @@ mod live;
 pub use {
     ffi::{
         channel::{Channel, ChannelStatus, Event, Received},
+        control::ControlDevice,
         devices::{Device, list_devices},
+        service::{Service, program_files, redirect_output, run_service},
         system::{
-            ProcessUsage, ctrl_c_pressed, nexus_running, process_usage, watch_ctrl_c,
+            ProcessUsage, ctrl_c_pressed, nexus_running, process_usage, riot_running, watch_ctrl_c,
             xinput_buttons,
         },
         window::{has_focus, open_window, window_write},

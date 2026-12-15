@@ -50,6 +50,14 @@ impl Telemetry {
         })
     }
 
+    /// Whether the accelerometer shows roughly 1 g, as it does in a resting or
+    /// gently held controller. Guards against a changed layout on unknown ids.
+    pub fn shows_gravity(&self) -> bool {
+        const G: f32 = 8192.0;
+        let squared: f32 = self.accel.iter().map(|v| (f32::from(*v) / G).powi(2)).sum();
+        (0.7f32.powi(2)..=1.3f32.powi(2)).contains(&squared)
+    }
+
     /// Decodes a full 64-byte wire report, as seen in USB captures.
     pub fn parse_wire(report: &[u8]) -> Option<Self> {
         match report {
@@ -184,6 +192,15 @@ mod tests {
             let t = Telemetry::parse_wire(&r).unwrap();
             assert!(t.raw_buttons.iter().eq([button]), "{button:?}");
         }
+    }
+
+    #[test]
+    fn gravity_tells_motion_data_from_noise() {
+        let with = |accel| Telemetry { accel, ..Default::default() }.shows_gravity();
+        assert!(with([0, 8157, 0]));
+        assert!(with([4730, -4730, 4730]));
+        assert!(!with([0; 3]));
+        assert!(!with([i16::MIN; 3]));
     }
 
     #[test]

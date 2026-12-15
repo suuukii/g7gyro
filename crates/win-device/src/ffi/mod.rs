@@ -5,7 +5,11 @@ pub mod aggregate;
 #[cfg(windows)]
 pub mod channel;
 #[cfg(windows)]
+pub mod control;
+#[cfg(windows)]
 pub mod devices;
+#[cfg(windows)]
+pub mod service;
 #[cfg(windows)]
 pub mod system;
 #[cfg(windows)]

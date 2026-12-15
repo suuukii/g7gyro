@@ -1,6 +1,8 @@
 use std::{path::PathBuf, time::Duration};
 
-pub const USAGE: &str = "uso: g7gyro-svc --console [opções]
+pub const USAGE: &str = "uso: g7gyro-svc --install     instala o serviço (administrador)
+     g7gyro-svc --uninstall   remove o serviço (administrador)
+     g7gyro-svc --console [opções]
 
   --dump             mostra o movimento em tempo real
   --seconds <n>      encerra sozinho depois de n segundos
@@ -17,8 +19,29 @@ pub struct Options {
     pub stats: Option<PathBuf>,
 }
 
+#[derive(Debug, PartialEq)]
+pub enum Command {
+    Console(Options),
+    /// Only works when Windows' service manager is the one starting us.
+    Service,
+    Install,
+    Uninstall,
+}
+
+impl Command {
+    pub fn parse(args: impl Iterator<Item = String>) -> Result<Self, String> {
+        let args: Vec<_> = args.collect();
+        match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+            ["--service"] => Ok(Self::Service),
+            ["--install"] => Ok(Self::Install),
+            ["--uninstall"] => Ok(Self::Uninstall),
+            _ => Options::parse(args.into_iter()).map(Self::Console),
+        }
+    }
+}
+
 impl Options {
-    pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
+    fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
         let mut options = Self::default();
         let mut console = false;
         while let Some(arg) = args.next() {
@@ -47,6 +70,17 @@ mod tests {
 
     fn parse(line: &str) -> Result<Options, String> {
         Options::parse(line.split_whitespace().map(String::from))
+    }
+
+    #[test]
+    fn service_commands_stand_alone() {
+        let parse = |line: &str| Command::parse(line.split_whitespace().map(String::from));
+        assert_eq!(parse("--install"), Ok(Command::Install));
+        assert_eq!(parse("--uninstall"), Ok(Command::Uninstall));
+        assert_eq!(parse("--service"), Ok(Command::Service));
+        assert!(matches!(parse("--console --dump"), Ok(Command::Console(_))));
+        assert!(parse("--install --console").is_err());
+        assert!(parse("--service --config x").is_err());
     }
 
     #[test]

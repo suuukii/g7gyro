@@ -72,6 +72,8 @@ struct Inbox {
     pad: AtomicU64,
     other: AtomicU64,
     last_other: Mutex<Option<(i32, u8, usize)>>,
+    /// Times this controller failed to prove that it has motion data.
+    rejections: AtomicU32,
 }
 
 impl Inbox {
@@ -88,6 +90,7 @@ impl Inbox {
 /// One controller Windows offered us.
 #[derive(Clone)]
 struct Link {
+    product: u16,
     identity: Identity,
     provider: GipGameControllerProvider,
     inbox: Arc<Inbox>,
@@ -96,6 +99,16 @@ struct Link {
 impl Link {
     fn is_connected(&self) -> bool {
         self.provider.IsConnected() == Ok(true)
+    }
+
+    /// Lower is better. Unknown ids come last and take turns.
+    fn rank(&self) -> (u8, u32) {
+        let kind = match self.identity {
+            Identity::ZzzWired => 0,
+            Identity::ZzzDongle => 1,
+            _ => 2,
+        };
+        (kind, self.inbox.rejections.load(Ordering::Relaxed))
     }
 }
 
@@ -196,12 +209,12 @@ impl Factory_Impl {
         let (vendor, product) = (provider.HardwareVendorId()?, provider.HardwareProductId()?);
         self.0.last_product.store(u32::from(product), Ordering::Relaxed);
         let identity = Identity::from_product(product);
-        if vendor != VENDOR_ID || !identity.supports_session() {
+        if vendor != VENDOR_ID || !identity.may_have_session() {
             self.0.ignored.fetch_add(1, Ordering::Relaxed);
             // Success with a null object: "not interested in this controller".
             return Err(Error::empty());
         }
-        let link = Link { identity, provider: provider.cast()?, inbox: Arc::default() };
+        let link = Link { product, identity, provider: provider.cast()?, inbox: Arc::default() };
         let raw = aggregate::create(Arc::new(Sink { registry: self.0, link }));
         // SAFETY: `create` returns an `IInspectable` pointer whose single
         // reference is handed over here.
@@ -266,11 +279,12 @@ fn registry() -> Result<&'static Registry> {
         .map_err(Clone::clone)
 }
 
-/// A channel to one ZZZ controller. Only one should be open at a time.
+/// A channel to one controller. Only one should be open at a time.
 pub struct Channel(Link);
 
 impl Channel {
-    /// Waits up to `timeout` for a controller. The cable wins over the dongle.
+    /// Waits up to `timeout` for a controller. The cable wins over the dongle,
+    /// and both win over product ids this app does not know.
     pub fn open(timeout: Duration) -> Result<(Self, Receiver<Received>)> {
         let registry = registry()?;
         let start = Instant::now();
@@ -278,7 +292,7 @@ impl Channel {
             // Asked outside the lock: these are calls into Windows.
             let mut links = registry.links();
             links.retain(Link::is_connected);
-            if let Some(link) = links.into_iter().min_by_key(|l| l.identity != Identity::ZzzWired) {
+            if let Some(link) = links.into_iter().min_by_key(Link::rank) {
                 let (sender, receiver) = sync_channel(QUEUE);
                 *lock(&link.inbox.sender) = Some(sender);
                 return Ok((Self(link), receiver));
@@ -298,6 +312,15 @@ impl Channel {
 
     pub fn identity(&self) -> Identity {
         self.0.identity
+    }
+
+    pub fn product(&self) -> u16 {
+        self.0.product
+    }
+
+    /// Lets other unknown controllers go first next time.
+    pub fn reject(&self) {
+        self.0.inbox.rejections.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn is_connected(&self) -> bool {

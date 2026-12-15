@@ -15,4 +15,5 @@ dsu.workspace = true
 config.workspace = true
 engine.workspace = true
 win-device.workspace = true
+virtual-pad.workspace = true
 serde_json.workspace = true

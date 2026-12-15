@@ -1,16 +1,21 @@
 use crate::ffi::channel::{Channel, ChannelStatus, Event, Received};
-use g7_proto::{Identity, Session, session::Action};
+use g7_proto::{Identity, Session, Telemetry, session::Action};
 use std::{
     fmt,
     sync::mpsc::{Receiver, RecvTimeoutError},
     time::{Duration, Instant},
 };
 
+/// How long a controller with an unknown product id has to show motion data.
+const TRIAL: Duration = Duration::from_secs(3);
+
 #[derive(Debug)]
 pub enum LiveError {
     Disconnected,
     /// The controller is there, but telemetry never came or did not resume.
     Silent,
+    /// This unknown product id never sent motion data in the known format.
+    Unrecognized(u16),
     Windows(windows_core::Error),
 }
 
@@ -19,6 +24,9 @@ impl fmt::Display for LiveError {
         match self {
             Self::Disconnected => f.write_str("the controller was disconnected"),
             Self::Silent => f.write_str("the controller sends no motion data"),
+            Self::Unrecognized(product) => {
+                write!(f, "the unknown controller {product:04X} sent no valid motion data")
+            }
             Self::Windows(e) => write!(f, "Windows error {:#010x}: {}", e.code().0, e.message()),
         }
     }
@@ -41,9 +49,35 @@ pub struct Live {
 }
 
 impl Live {
+    /// Waits up to `timeout` for a controller. One with an unknown product id, as
+    /// after a firmware update, is only accepted once it sends valid motion data.
     pub fn open(timeout: Duration) -> Result<Self, LiveError> {
         let (channel, receiver) = Channel::open(timeout)?;
-        Ok(Self { channel, receiver, session: Session::new(Instant::now()) })
+        let mut live = Self { channel, receiver, session: Session::new(Instant::now()) };
+        if !live.identity().is_known() && !live.proves_itself()? {
+            live.channel.reject();
+            return Err(LiveError::Unrecognized(live.product()));
+        }
+        Ok(live)
+    }
+
+    fn proves_itself(&mut self) -> Result<bool, LiveError> {
+        let deadline = Instant::now() + TRIAL;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Ok(false);
+            }
+            if let Some(Received { event: Event::Telemetry(payload), .. }) = self.next(left)?
+                && Telemetry::parse(&payload).is_some_and(|t| t.shows_gravity())
+            {
+                return Ok(true);
+            }
+        }
+    }
+
+    pub fn product(&self) -> u16 {
+        self.channel.product()
     }
 
     pub fn identity(&self) -> Identity {

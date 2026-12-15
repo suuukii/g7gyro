@@ -22,30 +22,48 @@ use windows_core::{BOOL, Result};
 
 /// Whether GameSir Nexus is running. It must get the controller for itself.
 pub fn nexus_running() -> bool {
+    any_process(is_nexus).unwrap_or(false)
+}
+
+/// Whether a Riot game, its launcher or the part of Vanguard that runs along with
+/// a game is open. When in doubt, the answer is yes.
+pub fn riot_running() -> bool {
+    any_process(is_riot).unwrap_or(true)
+}
+
+/// Whether any process has a matching file name, given in lower case. `None` when
+/// the processes cannot be listed.
+fn any_process(matches: fn(&str) -> bool) -> Option<bool> {
     // SAFETY: No preconditions; the handle is closed below.
-    let Ok(snapshot) = (unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }) else {
-        return false;
-    };
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.ok()?;
     let mut entry =
         PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
     // SAFETY: `snapshot` is open and `entry` has its size set, as required.
-    let mut more = unsafe { Process32FirstW(snapshot, &mut entry) }.is_ok();
+    let listed = unsafe { Process32FirstW(snapshot, &mut entry) }.is_ok();
+    let mut more = listed;
     let mut found = false;
     while more && !found {
-        found = is_nexus(&entry.szExeFile);
+        let name = &entry.szExeFile;
+        let length = name.iter().position(|c| *c == 0).unwrap_or(name.len());
+        found = matches(&String::from_utf16_lossy(&name[..length]).to_ascii_lowercase());
         // SAFETY: As above.
         more = unsafe { Process32NextW(snapshot, &mut entry) }.is_ok();
     }
     // SAFETY: We own the handle and do not use it again.
     let _ = unsafe { CloseHandle(snapshot) };
-    found
+    listed.then_some(found)
 }
 
 /// Nexus 2 is `HJC.GameSir.Nexus2_0.exe`; other versions are matched by name.
-fn is_nexus(name: &[u16]) -> bool {
-    let length = name.iter().position(|c| *c == 0).unwrap_or(name.len());
-    let name = String::from_utf16_lossy(&name[..length]).to_ascii_lowercase();
+fn is_nexus(name: &str) -> bool {
     name.starts_with("hjc.gamesir") || (name.contains("gamesir") && name.contains("nexus"))
+}
+
+/// `vgc.exe` only runs while a protected game does. Vanguard's driver and tray
+/// icon are always there, so they say nothing.
+fn is_riot(name: &str) -> bool {
+    const PREFIXES: [&str; 5] = ["valorant", "league", "riotclient", "riot client", "vgc.exe"];
+    PREFIXES.iter().any(|prefix| name.starts_with(prefix))
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -133,4 +151,34 @@ pub fn request_stop() {
 
 pub fn ctrl_c_pressed() -> bool {
     CTRL_C.load(Ordering::Acquire)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn programs_are_told_apart_by_name() {
+        for name in [
+            "valorant.exe",
+            "valorant-win64-shipping.exe",
+            "leagueclientux.exe",
+            "league of legends.exe",
+            "riotclientservices.exe",
+            "riot client.exe",
+            "vgc.exe",
+        ] {
+            assert!(is_riot(name), "{name}");
+        }
+        for name in ["vgtray.exe", "steam.exe", "explorer.exe"] {
+            assert!(!is_riot(name), "{name}");
+        }
+        assert!(is_nexus("hjc.gamesir.nexus2_0.exe") && !is_nexus("steam.exe"));
+    }
+
+    #[test]
+    fn lists_processes() {
+        assert_eq!(any_process(|_| true), Some(true));
+        assert_eq!(any_process(|_| false), Some(false));
+    }
 }

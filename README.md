@@ -3,15 +3,17 @@
 Giroscópio e acelerômetro reais do **GameSir G7 Pro – Edição Zenless Zone Zero** no Windows, sem o
 GameSir Nexus aberto e sem alterar nada no controle.
 
-> **Estado: em construção.** A leitura já funciona com o controle real no dongle, mas só com a janela do
-> teste em foco. **Ainda não serve para jogar.** Detalhes em [docs/HANDOFF.md](docs/HANDOFF.md).
+> **Estado: em construção.** A leitura já funciona com o controle real no dongle, também em segundo plano,
+> como serviço. Falta testar dentro de um jogo. Detalhes em [docs/HANDOFF.md](docs/HANDOFF.md).
 
 | Parte | Estado |
 |---|---|
-| Leitura do IMU (cabo e dongle) | funciona no dongle com a janela em foco; falta o segundo plano e o cabo |
+| Leitura do IMU (cabo e dongle) | funciona no dongle, em segundo plano como serviço; falta o cabo |
 | Calibração e mapeamento gyro → analógico/mouse | lógica pronta; as saídas virtuais vêm na fase 4 |
 | Servidor DSU (Ryujinx, Cemu, Dolphin, Eden) | pronto, falta testar nos emuladores |
-| Controle virtual, Steam, serviço do Windows, interface | não iniciados |
+| Serviço do Windows | funciona, com início manual |
+| Controle virtual (Steam Controller e DualSense) | funciona no serviço; falta testar em jogos |
+| Vibração, interface | não iniciadas |
 
 ## Testar no Windows
 
@@ -26,6 +28,14 @@ Para usar direto com um emulador (DSU em `127.0.0.1:26760`):
 
 ```powershell
 .\target\release\g7gyro-svc.exe --console --dump
+```
+
+Para usar em segundo plano, num terminal como administrador:
+
+```powershell
+.\target\release\g7gyro-svc.exe --install     # instala ou atualiza, em C:\Program Files\g7gyro
+sc.exe start g7gyro                            # liga (sc.exe stop g7gyro desliga)
+.\target\release\g7gyro-svc.exe --uninstall
 ```
 
 ## Desenvolver no Windows
@@ -60,8 +70,9 @@ cargo run -p dsu-probe                          # em outro terminal
 | `dsu` | servidor e cliente DSU |
 | `config` | arquivo TOML e validação |
 | `engine` | junta os anteriores: um pacote entra, os estados das saídas saem |
+| `virtual-pad` | Steam Controller e DualSense virtuais, pelo driver libvirtualgamepad |
 | `win-device` | canal GIP do Windows; todo o `unsafe` fica em `ffi` |
-| `g7gyro-svc` | o processo de segundo plano (por enquanto, só no console) |
+| `g7gyro-svc` | o processo de segundo plano (serviço ou console) |
 | `tools/*` | `dsu-probe`, `replay` e `g7gyro-diag` (testes guiados) |
 
 Licença: MIT ou Apache-2.0, à sua escolha. Ver também [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

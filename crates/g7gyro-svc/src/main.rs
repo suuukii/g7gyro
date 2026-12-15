@@ -1,19 +1,27 @@
-//! The background process. For now it runs in a console (`--console`); installing
-//! it as a Windows service is phase 5.
+//! The background process: a Windows service, or a console program for tests.
 #![forbid(unsafe_code)]
 
 #[cfg(windows)]
 mod console;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod options;
+#[cfg(windows)]
+mod pad;
+#[cfg(windows)]
+mod service;
 
 use std::process::ExitCode;
 
 #[cfg(windows)]
 fn main() -> ExitCode {
-    let result = options::Options::parse(std::env::args().skip(1))
-        .map_err(Into::into)
-        .and_then(|options| console::run(&options));
+    use options::Command;
+    let result = match Command::parse(std::env::args().skip(1)) {
+        Ok(Command::Console(options)) => console::run(&options),
+        Ok(Command::Service) => service::run(),
+        Ok(Command::Install) => service::install(),
+        Ok(Command::Uninstall) => service::uninstall(),
+        Err(e) => Err(e.into()),
+    };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

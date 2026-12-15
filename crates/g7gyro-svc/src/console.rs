@@ -1,7 +1,7 @@
-use crate::options::Options;
+use crate::{options::Options, pad::Pad};
 use config::Config;
 use engine::{Engine, Sample};
-use g7_proto::capture;
+use g7_proto::{Identity, capture};
 use std::{
     error::Error,
     fs::File,
@@ -11,7 +11,10 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use win_device::{Event, Live, LiveError, ctrl_c_pressed, nexus_running, process_usage};
+use win_device::{
+    Event, Live, LiveError, ctrl_c_pressed, list_devices, nexus_running, process_usage,
+    riot_running,
+};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -20,6 +23,7 @@ const DUMP_INTERVAL: Duration = Duration::from_millis(100);
 const TICK: Duration = Duration::from_millis(250);
 
 static NEXUS: AtomicBool = AtomicBool::new(false);
+static RIOT: AtomicBool = AtomicBool::new(false);
 
 /// Time from Windows' callback until every output has the sample.
 #[derive(Default)]
@@ -34,6 +38,7 @@ struct App<'a> {
     start: Instant,
     engine: Engine,
     server: Option<dsu::Server>,
+    pad: Pad,
     capture: Option<capture::Writer<BufWriter<File>>>,
     latency: Latency,
     dropped: u64,
@@ -56,12 +61,13 @@ pub fn run(options: &Options) -> Result<()> {
         Some(path) => Some(capture::Writer::new(BufWriter::new(File::create(path)?))?),
         None => None,
     };
-    watch_nexus()?;
+    watch_programs()?;
     let mut app = App {
         options,
         start: Instant::now(),
         engine: Engine::new(&config),
         server,
+        pad: Pad::new(&config.virtual_pad),
         capture,
         latency: Latency::default(),
         dropped: 0,
@@ -82,12 +88,16 @@ fn load_config(options: &Options) -> Result<Config> {
 }
 
 /// On its own thread, because listing processes takes longer than a sample may wait.
-fn watch_nexus() -> Result<()> {
-    NEXUS.store(nexus_running(), Ordering::Relaxed);
-    thread::Builder::new().name("nexus".into()).stack_size(64 * 1024).spawn(|| {
+fn watch_programs() -> Result<()> {
+    let check = || {
+        NEXUS.store(nexus_running(), Ordering::Relaxed);
+        RIOT.store(riot_running(), Ordering::Relaxed);
+    };
+    check();
+    thread::Builder::new().name("programs".into()).stack_size(64 * 1024).spawn(move || {
         loop {
-            thread::sleep(Duration::from_secs(2));
-            NEXUS.store(nexus_running(), Ordering::Relaxed);
+            thread::sleep(Duration::from_secs(1));
+            check();
         }
     })?;
     Ok(())
@@ -99,27 +109,43 @@ impl App<'_> {
     }
 
     fn run(&mut self) -> Result<()> {
-        let mut said = "";
-        let mut say = |message: &'static str| {
-            if std::mem::replace(&mut said, message) != message {
+        let mut said = String::new();
+        let mut say = |message: String| {
+            if said != message {
                 println!("{message}");
+                said = message;
             }
         };
         while !self.done() {
             if NEXUS.load(Ordering::Relaxed) {
-                say("Nexus aberto — g7gyro pausado.");
+                say("Nexus aberto — g7gyro pausado.".into());
                 thread::sleep(TICK);
                 continue;
             }
             let mut live = match Live::open(Duration::from_secs(2)) {
                 Ok(live) => live,
+                Err(LiveError::Unrecognized(product)) => {
+                    say(format!(
+                        "Controle GameSir com PID desconhecido {product:04X}, sem dados de movimento \
+                         reconhecidos. Continuo tentando."
+                    ));
+                    self.pause(Duration::from_secs(5));
+                    continue;
+                }
                 Err(_) => {
-                    say("Esperando o controle (cabo 3537:105D ou dongle 3537:105E)...");
+                    let products: Vec<_> = list_devices().iter().map(|d| d.product).collect();
+                    say(waiting(&products));
                     continue;
                 }
             };
-            say("Controle encontrado, lendo o movimento.");
+            let product = live.product();
+            say(if live.identity().is_known() {
+                format!("Controle encontrado (PID {product:04X}), lendo o movimento.")
+            } else {
+                format!("Controle reconhecido pelo movimento, com PID novo {product:04X}.")
+            });
             let end = self.session(&mut live);
+            self.pad.unplug();
             self.dropped += live.dropped();
             if let Some(server) = &self.server {
                 server.disconnect();
@@ -148,6 +174,7 @@ impl App<'_> {
     /// Reads until told to stop, or until the session fails.
     fn session(&mut self, live: &mut Live) -> std::result::Result<(), SessionEnd> {
         while !self.done() && !NEXUS.load(Ordering::Relaxed) {
+            self.pad.allow(!RIOT.load(Ordering::Relaxed));
             let Some(received) = live.next(TICK)? else { continue };
             let Event::Telemetry(payload) = received.event else { continue };
             let micros = received.at.saturating_duration_since(self.start).as_micros() as u64;
@@ -155,6 +182,7 @@ impl App<'_> {
             if let Some(server) = &self.server {
                 server.publish(&sample.pad);
             }
+            self.pad.publish(&sample);
             self.latency.record(received.at.elapsed());
             if let Some(capture) = &mut self.capture {
                 capture.push(micros, &payload)?;
@@ -193,6 +221,23 @@ impl App<'_> {
         }
         Ok(())
     }
+}
+
+/// Explains why there is no controller to read, from the GameSir ids present.
+fn waiting(products: &[u16]) -> String {
+    for &product in products {
+        let reason = match Identity::from_product(product) {
+            Identity::ZzzWired | Identity::ZzzDongle => continue,
+            Identity::XInputComposite | Identity::HidGame => {
+                "está num modo sem giroscópio. Causa provável: o perfil ativo usa 1000 Hz ou teclas \
+                 de teclado/mouse. Troque de perfil com M + Y/B/A/X"
+            }
+            Identity::Native => "está no modo nativo, sem giroscópio",
+            Identity::Other => "tem um PID desconhecido e não abriu o canal do giroscópio",
+        };
+        return format!("Esperando: o controle (PID {product:04X}) {reason}.");
+    }
+    "Esperando o controle (cabo ou dongle)...".into()
 }
 
 enum SessionEnd {
@@ -237,4 +282,17 @@ fn dump(sample: &Sample) -> std::io::Result<()> {
         t.raw_buttons.iter().map(|b| format!("{b:?} ")).collect::<String>(),
     )?;
     out.flush()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waiting_names_the_cause() {
+        assert!(waiting(&[]).contains("cabo ou dongle"));
+        assert!(waiting(&[0x105E]).contains("cabo ou dongle"));
+        assert!(waiting(&[0x6701]).contains("1000 Hz"));
+        assert!(waiting(&[0x1060]).contains("PID 1060) tem um PID desconhecido"));
+    }
 }

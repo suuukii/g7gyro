@@ -13,6 +13,26 @@ pub struct Config {
     pub dsu: Dsu,
     pub imu: imu::Calibration,
     pub mapper: mapper::Settings,
+    pub virtual_pad: VirtualPad,
+}
+
+/// The controller that games see, which needs the libvirtualgamepad driver.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct VirtualPad {
+    pub kind: PadKind,
+    /// Firmware build the Steam Controller reports. Steam offers an update for any
+    /// build other than the one it ships.
+    pub steam_firmware: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PadKind {
+    #[default]
+    None,
+    Steam,
+    Dualsense,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -96,13 +116,19 @@ mod tests {
         assert_eq!(config.imu.counts_per_dps, 16.0);
         assert_eq!(config.mapper.target, mapper::Target::Mouse);
         assert_eq!(config.dsu, Dsu::default());
+        let config = Config::parse("[virtual_pad]\nkind = \"steam\"").unwrap();
+        assert_eq!(config.virtual_pad.kind, PadKind::Steam);
     }
 
     #[test]
     fn rejects_bad_input() {
-        for text in
-            ["[dsu]\nport = 0", "[dsu]\nhost = \"0.0.0.0\"", "[imu]\ncounts_per_g = nan", "oops"]
-        {
+        for text in [
+            "[dsu]\nport = 0",
+            "[dsu]\nhost = \"0.0.0.0\"",
+            "[imu]\ncounts_per_g = nan",
+            "[virtual_pad]\nkind = \"xbox\"",
+            "oops",
+        ] {
             assert!(Config::parse(text).is_err(), "{text}");
         }
         assert!(matches!(Config::parse(&" ".repeat(70_000)), Err(Error::TooLarge)));

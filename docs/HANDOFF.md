@@ -12,26 +12,78 @@ depois [PROTOCOL.md](PROTOCOL.md) e `reports/latest.md`. Atualize ou apague este
 | Retorno ao normal e convivência com o Nexus | ✅ no dongle |
 | Eixos e escala (16 contagens/°/s) | ✅ medidos na ZZZ |
 | Servidor DSU | ✅ com o cliente de teste; falta um emulador de verdade |
-| **Leitura em segundo plano** | ❌ sem janela em foco, chegam zero amostras. **Bloqueia o uso em jogos** |
-| Memória e CPU do serviço | ❌ 14,6 MB e 0,78% (metas: 8 MB e 0,5%), medidos sem telemetria |
+| **Leitura em segundo plano** | ✅ como `LocalSystem` (62,4 Hz, com movimento e botões no XInput); ❌ como usuário comum |
+| Memória e CPU do serviço | ❌ 16,8 MB e 0,82% como serviço (metas: 8 MB e 0,5%) |
 | Cabo (`105D`), inclinação do sensor (8,1°) | não testados |
-| Controle virtual, Steam, HidHide, interface, instalador | não iniciados |
+| Serviço do Windows | ✅ instala, inicia, para, atualiza e remove; início manual |
+| Controle virtual (Steam Controller e DualSense) | ✅ no serviço, reconhecido pelo Windows e pela Steam; falta jogar |
+| Vibração no controle real, HidHide, interface, instalador | não iniciados |
 
-## Próximo passo: ler em segundo plano
+## O serviço
 
-Hipótese: o `Windows.Gaming.Input` só entrega entrada ao dono da janela em foco, exceto para `LocalSystem`.
-G7Bridge e G7 InputBridge rodam assim. Foi proposto ao dono do projeto um serviço mínimo em `LocalSystem`,
-início manual, com comandos para instalar e remover.
+Aprovado pelo dono do projeto e instalado no PC dele em 2026-12-15. `g7gyro-svc --install` instala ou atualiza,
+`--uninstall` remove; os dois exigem administrador. Para ligar: `sc start g7gyro`. O log e as medições da última
+sessão ficam em `C:\Program Files\g7gyro`. Instalar, iniciar, parar, atualizar e remover foram testados no Windows 11.
 
-**O dono do projeto ainda não respondeu. Pergunte antes de criar, instalar ou pedir administrador.**
+## Próximo passo: ports nativos
 
-Se for aprovado:
-1. Fazer o mínimo no `g7gyro-svc` e medir a telemetria com outra janela em foco. Só depois otimizar.
-2. Referências no G7 InputBridge (MIT): `ControllerService.cs` e `ServiceSetup.cs`.
-3. O executável do serviço deve ficar numa pasta que usuários comuns não possam alterar, não em `target\`.
-4. Registrar o motivo do `LocalSystem` em [SECURITY.md](SECURITY.md).
+O dono do projeto joga **ports nativos de jogos do Switch para PC**, e quase não usa emuladores. Esses ports
+costumam ler o giroscópio pela SDL, que não fala DSU: a prioridade é o controle virtual com giroscópio.
+**Pergunte antes de instalar qualquer driver.**
 
-Depois: testar num emulador, repetir no cabo, fazer o giro de 360° na mesa e reduzir memória e CPU.
+Depois: testar com um jogo em foco, repetir no cabo, fazer o giro de 360° na mesa e reduzir memória e CPU.
+
+## Modos pedidos pelo dono do projeto (2026-12-15)
+
+- **Steam:** emular um Steam Controller, com L4/R4/L5/R5 mapeáveis. Ver a pesquisa abaixo.
+- **Ports nativos:** controle virtual com giroscópio que a SDL reconheça.
+- **Emuladores:** o servidor DSU atual.
+- **DualSense virtual:** recebe os efeitos de gatilho do PS5, a traduzir em vibração nos gatilhos do G7. Só
+  este modo vibra os gatilhos; Steam e ports recebem apenas a vibração comum.
+- **Futuro:** uma aba de configurações gerais e um ícone na bandeja; no botão direito, o submenu "Switch mode"
+  lista os modos.
+
+### Controle virtual
+
+Driver: [libvirtualgamepad](https://github.com/Nonary/libvirtualgamepad) 0.1.0-beta.11, que o dono aceitou instalar em
+2026-12-15 sabendo que a reação do Vanguard é desconhecida. `scripts/virtual-pad-driver.ps1 -Action
+Install|Status|Remove` cuida do driver e do certificado. Ele não instala o driver de mouse de kernel do pacote.
+
+O modo fica em `C:\Program Files\g7gyro\config.toml`:
+
+```toml
+[virtual_pad]
+kind = "steam"   # ou "dualsense", ou "none"
+```
+
+- `virtual-pad/src/vhf.rs` fala com o driver, e `g7gyro-svc/src/pad.rs` liga e desliga o controle.
+- **Jogos da Riot:** com um deles, o Riot Client ou `vgc.exe` aberto, o controle virtual é desconectado. Não
+  enfraqueça essa trava. [RELATORIO_RIOT.md](RELATORIO_RIOT.md) é o texto para o suporte; mantenha-o verdadeiro.
+- **Medido em 2026-12-15:** a Steam abriu o `28DE:1302` como Steam Controller; o serviço copiou 1.588 amostras do
+  controle real (dongle) sem perda, com 2,7% de um núcleo e 16,1 MB.
+- **Falta:** jogar com ele; passar a vibração ao controle real (`VhfPad::feedback` já a lê); e evitar a entrada
+  dobrada, porque o G7 continua visível como controle de Xbox.
+- `virtual-pad-test steam|dualsense` liga um controle com movimento simulado.
+
+O servidor USB/IP do mesmo crate ficou de reserva, sem uso. **Não instale o usbip-win2 com o Vanguard no PC:** um
+guia público usa USB/IP para contornar o bloqueio de entrada do Vanguard (RiotVanguard/Vanguard#70), e há um relato
+aberto de três telas azuis com a 0.9.8.1 (usbip-win2#208), de causa não confirmada.
+
+### Pesquisa do controle virtual (2026-12-15)
+
+- **Steam Controller de 2026** (`28DE:1302`, "Triton" na SDL): uma interface HID, com giroscópio e L4/R4/L5/R5. O
+  [HIDMaestro](https://github.com/hifihedgehog/HIDMaestro) (MIT) diz que a Steam aceita a cópia dele; o perfil
+  `steam-controller-2` traz descritor e respostas, e usa USB/IP.
+- **Escolhido:** libvirtualgamepad (MIT, beta), um driver em modo usuário sobre o VHF do Windows. O usbip-win2 (BSD-2,
+  assinado, de kernel) foi descartado pelo risco acima.
+- **Alternativa:** SDK do HIDMaestro. Exige .NET; o driver dele em modo usuário instala um certificado próprio nas
+  raízes confiáveis, e mesmo assim o Steam Controller precisa do usbip-win2.
+- **Descartados:** ViGEmBus (encerrado, só Xbox 360 e DS4), VIIPER (GPL-3, sem Steam Controller) e libvirtualhid
+  (driver pago).
+- **SDL:** o suporte direto à GameSir cobre só `10B8` (G7 Pro 8K) e `103C`, não a ZZZ. Ele também usa 16
+  contagens/°/s, o valor que medimos.
+- **Riscos:** há um relato aberto de tela azul no usbip-win2 (2026-11-29); falta provar que o HidHide esconde o
+  controle original sem cortar a nossa leitura.
 
 ## O que difere do plano original
 
