@@ -1,0 +1,36 @@
+[package]
+name = "g7gyro-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+config = { path = "../crates/config" }
+dsu = { path = "../crates/dsu" }
+engine = { path = "../crates/engine" }
+g7-proto = { path = "../crates/g7-proto" }
+
+[[bin]]
+name = "parse_report"
+path = "fuzz_targets/parse_report.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "dsu_request"
+path = "fuzz_targets/dsu_request.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.rs"
+test = false
+doc = false
+
+[workspace]
