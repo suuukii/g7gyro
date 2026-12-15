@@ -1,0 +1,159 @@
+{
+    "schema":  1,
+    "commit":  "1ad5f0c feat(diag): recognise HID game modes and record profile switches",
+    "phase":  0,
+    "date":  "2026-12-15T00:55:42",
+    "passed":  false,
+    "steps":  [
+                  {
+                      "id":  "build",
+                      "title":  "Compilação",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  0.4
+                  },
+                  {
+                      "id":  "test",
+                      "title":  "Testes automáticos",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  1.1
+                  },
+                  {
+                      "id":  "clippy",
+                      "title":  "Clippy",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  0.4
+                  },
+                  {
+                      "id":  "fmt",
+                      "title":  "Formatação",
+                      "ok":  true,
+                      "exit_code":  0,
+                      "seconds":  0.3
+                  }
+              ],
+    "environment":  {
+                        "windows":  "26H2 (build 26300.10248)",
+                        "architecture":  "AMD64",
+                        "rustc":  "rustc 1.100.1 (20ddd0171 2026-11-25)",
+                        "gameinput":  "0.2309.26100.10248",
+                        "nexus_running":  false,
+                        "software":  [
+                                         "Microsoft GameInput 4.0.306.0"
+                                     ],
+                        "device_interfaces":  [
+                                                  "{020bc73c-0dca-4ee3-96d5-ab006ada5938} 105D",
+                                                  "{020bc73c-0dca-4ee3-96d5-ab006ada5938} 105E",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 0575\u0026MI_01\u0026Col03",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 105F\u0026MI_01\u0026Col03",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 6700\u0026MI_01\u0026Col03",
+                                                  "{378de44c-56ef-11d1-bc8c-00a0c91405dd} 6701\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 0575\u0026MI_01\u0026Col04",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 105F\u0026MI_01\u0026Col04",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_00\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6700\u0026MI_01\u0026Col04",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_00\u0026IG_00",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col01",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col02",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col03",
+                                                  "{4d1e55b2-f16f-11cf-88cb-001111000030} 6701\u0026MI_01\u0026Col04",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 0575\u0026MI_01\u0026Col01",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 105F\u0026MI_01\u0026Col01",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 6700\u0026MI_01\u0026Col01",
+                                                  "{884b96c3-56ef-11d1-bc8c-00a0c91405dd} 6701\u0026MI_01\u0026Col01",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 0575",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 105D",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 105E",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 105F",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 6700",
+                                                  "{a5dcbf10-6530-11d2-901f-00c04fb951ed} 6701",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 0575\u0026MI_00",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 105F\u0026MI_00",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 6700\u0026MI_00\u0026IG_00",
+                                                  "{ec87f1e3-c13b-4100-b5f7-8b84d54260cb} 6701\u0026MI_00\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 0575\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 105F\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 6700\u0026MI_00\u0026IG_00",
+                                                  "{f3b4c28a-53e3-48dc-9c2b-f99db893cdff} 6701\u0026MI_00\u0026IG_00"
+                                              ]
+                    },
+    "hardware":  {
+                     "schema":  1,
+                     "checks":  [
+                                    {
+                                        "link":  "geral",
+                                        "id":  "devices",
+                                        "title":  "Controle detectado",
+                                        "status":  "pass",
+                                        "detail":  "PIDs presentes: 105E",
+                                        "data":  {
+                                                     "products":  [
+                                                                      "105E"
+                                                                  ]
+                                                 }
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "session",
+                                        "title":  "Sessão estável",
+                                        "status":  "fail",
+                                        "detail":  "the controller sends no motion data. factory: calls=1; by product id=false; ignored=0; controllers=1; last product=105E; last error=none; missing interfaces=[]; input: suspended=false; telemetry=0; pad=0; other=0 (last class/id/length None); dropped=0"
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "release",
+                                        "title":  "Controle normal após a sessão",
+                                        "status":  "pass",
+                                        "detail":  "responde no XInput"
+                                    },
+                                    {
+                                        "link":  "dongle",
+                                        "id":  "nexus",
+                                        "title":  "Convivência com o Nexus",
+                                        "status":  "pass",
+                                        "detail":  "processo detectado: true; reconheceu o controle: true"
+                                    }
+                                ],
+                     "answers":  [
+                                     {
+                                         "link":  "dongle",
+                                         "question":  "2.3 O Nexus consegue usar o controle quando o g7gyro sai da frente?",
+                                         "answer":  "processo detectado: true; reconheceu o controle: true"
+                                     }
+                                 ]
+                 },
+    "service":  {
+                    "cpu_percent_of_one_core":  0.8489227783636558,
+                    "dropped_by_queue":  0,
+                    "latency_ms":  {
+                                       "mean":  0.0,
+                                       "worst":  0.0
+                                   },
+                    "memory_mb":  14.70703125,
+                    "seconds":  20.2462467,
+                    "stream":  {
+                                   "jitter_ms":  0.0,
+                                   "longest_gap_ms":  0.0,
+                                   "lost":  0,
+                                   "rate_hz":  0.0,
+                                   "samples":  0
+                               },
+                    "probe_ok":  false
+                }
+}

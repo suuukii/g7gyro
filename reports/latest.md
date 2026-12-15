@@ -1,37 +1,37 @@
 # Relatório g7gyro
 
 - **Resultado:** ❌ há falhas
-- **Commit:** 0a3510d docs: describe the protocol, security model and testing
+- **Commit:** 1ad5f0c feat(diag): recognise HID game modes and record profile switches
 - **Fase:** all
-- **Data:** 2026-12-15 00:39
+- **Data:** 2026-12-15 00:55
 
 ## Perguntas em aberto
 
-Nenhuma respondida nesta rodada.
+- **2.3 O Nexus consegue usar o controle quando o g7gyro sai da frente?** (dongle): processo detectado: true; reconheceu o controle: true
 
 ## Testes com o controle
 
 | | Conexão | Teste | Resultado |
 |---|---|---|---|
-| ❌ | geral | Controle detectado | PIDs presentes: 6701 — nenhum G7 Pro ZZZ (105D/105E) encontrado |
-| ❌ | geral | Abrir o canal GIP | Windows error 0x80070490: Elemento não encontrado.. factory: calls=0; by product id=true; ignored=0; controllers=0; last product=0000; last error=none; missing interfaces=[] |
-| ❌ | geral | Controle detectado | PIDs presentes: 6701 — nenhum G7 Pro ZZZ (105D/105E) encontrado |
-| ❌ | geral | Abrir o canal GIP | Windows error 0x80070490: Elemento não encontrado.. factory: calls=0; by product id=true; ignored=0; controllers=0; last product=0000; last error=none; missing interfaces=[] |
+| ✅ | geral | Controle detectado | PIDs presentes: 105E |
+| ❌ | dongle | Sessão estável | the controller sends no motion data. factory: calls=1; by product id=false; ignored=0; controllers=1; last product=105E; last error=none; missing interfaces=[]; input: suspended=false; telemetry=0; pad=0; other=0 (last class/id/length None); dropped=0 |
+| ✅ | dongle | Controle normal após a sessão | responde no XInput |
+| ✅ | dongle | Convivência com o Nexus | processo detectado: true; reconheceu o controle: true |
 
 ## Serviço em segundo plano
 
-- ❌ Memória (só DSU): 12,79 MB (meta < 8 MB)
-- ❌ CPU (de um núcleo): 0,69 % (meta < 0,5 %)
+- ❌ Memória (só DSU): 14,71 MB (meta < 8 MB)
+- ❌ CPU (de um núcleo): 0,85 % (meta < 0,5 %)
 - ✅ Latência interna média: 0,00 ms (meta < 2 ms)
 - ❌ Cliente DSU recebeu amostras do serviço
 - ❌ Telemetria: 0,0 Hz, 0 amostras
 
 ## Compilação e testes
 
-- ✅ Compilação (44.7 s)
-- ✅ Testes automáticos (29.6 s)
-- ✅ Clippy (9.6 s)
-- ✅ Formatação (0.6 s)
+- ✅ Compilação (0.4 s)
+- ✅ Testes automáticos (1.1 s)
+- ✅ Clippy (0.4 s)
+- ✅ Formatação (0.3 s)
 
 ## Ambiente
 
