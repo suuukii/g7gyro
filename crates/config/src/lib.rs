@@ -51,6 +51,8 @@ impl Mode {
 pub struct Pad {
     /// Multiplies the rotation speed that games see.
     pub gyro_sensitivity: f32,
+    /// Whether the motors in LT and RT may move. Only a DualSense has effects for them.
+    pub trigger_vibration: bool,
     /// Firmware build the Steam Controller reports. Steam offers an update for any
     /// build other than the one it ships.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -60,7 +62,12 @@ pub struct Pad {
 
 impl Default for Pad {
     fn default() -> Self {
-        Self { gyro_sensitivity: 1.0, steam_firmware: None, paddles: Paddles::default() }
+        Self {
+            gyro_sensitivity: 1.0,
+            trigger_vibration: true,
+            steam_firmware: None,
+            paddles: Paddles::default(),
+        }
     }
 }
 
@@ -188,6 +195,7 @@ mod tests {
         assert_eq!((config.mode, config.closed), (Mode::Steam, false));
         assert_eq!(Config::parse("mode = \"off\"").unwrap().mode, Mode::Emulators);
         assert!(config.pad.paddles.assigned().eq([(Button::L5, Button::A)]));
+        assert!(config.pad.trigger_vibration);
     }
 
     #[test]

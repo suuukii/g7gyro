@@ -285,6 +285,14 @@ impl Window {
         }
 
         ui.add_space(14.0);
+        ui.heading("Vibração");
+        let mut trigger_vibration = view.settings.trigger_vibration;
+        if ui.checkbox(&mut trigger_vibration, "Vibrar os gatilhos (LT e RT)").changed() {
+            self.send(Request::Apply(Settings { trigger_vibration, ..view.settings.clone() }));
+        }
+        ui.weak("Só o modo DualSense usa os gatilhos. A vibração comum do controle não muda.");
+
+        ui.add_space(14.0);
         ui.heading("Windows");
         if ui
             .checkbox(&mut self.starts_with_windows, "Mostrar o ícone ao iniciar o Windows")

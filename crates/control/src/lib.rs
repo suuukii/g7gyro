@@ -35,6 +35,7 @@ pub enum Request {
 pub struct Settings {
     pub mode: Mode,
     pub gyro_sensitivity: f32,
+    pub trigger_vibration: bool,
     pub paddles: Paddles,
 }
 
@@ -43,6 +44,7 @@ impl Settings {
         Self {
             mode: config.mode,
             gyro_sensitivity: config.pad.gyro_sensitivity,
+            trigger_vibration: config.pad.trigger_vibration,
             paddles: config.pad.paddles.clone(),
         }
     }
@@ -51,6 +53,7 @@ impl Settings {
         let mut config = config.clone();
         config.mode = self.mode;
         config.pad.gyro_sensitivity = self.gyro_sensitivity;
+        config.pad.trigger_vibration = self.trigger_vibration;
         config.pad.paddles = self.paddles;
         config.validate()?;
         Ok(config)
@@ -242,7 +245,9 @@ mod tests {
         let config = Config::default();
         let mut settings = Settings::of(&config);
         settings.mode = Mode::Steam;
-        assert_eq!(settings.clone().apply_to(&config).unwrap().mode, Mode::Steam);
+        settings.trigger_vibration = false;
+        let changed = settings.clone().apply_to(&config).unwrap();
+        assert_eq!((changed.mode, changed.pad.trigger_vibration), (Mode::Steam, false));
         for wrong in [0.0, 1000.0, f32::NAN] {
             settings.gyro_sensitivity = wrong;
             assert!(settings.clone().apply_to(&config).is_err());

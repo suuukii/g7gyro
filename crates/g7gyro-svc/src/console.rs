@@ -358,12 +358,15 @@ impl App<'_> {
         if self.shared.take_vibration() {
             self.vibrate_until = Some(Instant::now() + TEST_VIBRATION);
         }
-        let rumble = if self.vibrate_until.is_some_and(|end| Instant::now() < end) {
+        let mut rumble = if self.vibrate_until.is_some_and(|end| Instant::now() < end) {
             let trigger = if self.config.mode == Mode::Dualsense { 60 } else { 0 };
             Rumble { triggers: [trigger; 2], low: 60, high: 60 }
         } else {
             self.pad.rumble(triggers)
         };
+        if !self.config.pad.trigger_vibration {
+            rumble.triggers = [0; 2];
+        }
         let (last, at) = self.rumble;
         if rumble != last || (rumble != Rumble::OFF && at.elapsed() >= RUMBLE_REPEAT) {
             live.rumble(rumble)?;
