@@ -38,6 +38,9 @@ Name: "driver"; Description: "Instalar o driver do controle virtual (necessário
 [Files]
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion
 
+[Icons]
+Name: "{commonprograms}\g7gyro"; Filename: "{app}\g7gyro.exe"
+
 [Run]
 Filename: "{app}\g7gyro.exe"; Description: "Abrir o g7gyro"; Flags: postinstall nowait runasoriginaluser skipifsilent
 
@@ -45,7 +48,6 @@ Filename: "{app}\g7gyro.exe"; Description: "Abrir o g7gyro"; Flags: postinstall 
 Type: files; Name: "{app}\g7gyro.log"
 Type: files; Name: "{app}\last-session.json"
 Type: files; Name: "{app}\config.tmp"
-Type: files; Name: "{commonprograms}\g7gyro.lnk"
 
 [Code]
 const
