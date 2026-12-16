@@ -18,10 +18,10 @@ depois [PROTOCOL.md](PROTOCOL.md) e `reports/latest.md`. Atualize ou apague este
 | Serviço do Windows | ✅ instala, atualiza e remove; o Windows o inicia quando o controle conecta |
 | Controle virtual (Steam Controller e DualSense) | ✅ no serviço, reconhecido pelo Windows e pela Steam; falta jogar |
 | Janela (modo, ajustes, teste) e ícone com "Switch mode" | ✅ `g7gyro.exe`, instalado junto com o serviço |
-| Vibração no controle real | ✅ com o teste da janela; falta confirmar num jogo, e os gatilhos (só no modo DualSense) |
+| Vibração no controle real | ✅ com o teste da janela; gatilhos medidos no modo DualSense; falta confirmar num jogo |
 | Bateria no controle virtual | enviada ao driver; falta confirmar o que a Steam mostra |
 | Comandos duplicados | ✅ o serviço esconde o G7 como Xbox do XInput, do HID e da Steam (ver PROTOCOL.md); ❌ `Windows.Gaming.Input` ainda o lista; falta confirmar num jogo |
-| HidHide, instalador | não iniciados |
+| Instalador | ✅ `installer/g7gyro.iss`, gerado por `scripts/build-release.ps1` e pelo GitHub a cada tag |
 
 ## O serviço
 

@@ -1,45 +1,55 @@
+<p align="center"><img src="assets/g7gyro.png" width="96" alt=""></p>
+
 # g7gyro
 
-Giroscópio e acelerômetro reais do **GameSir G7 Pro – Edição Zenless Zone Zero** no Windows, sem o
-GameSir Nexus aberto e sem alterar nada no controle.
+[![CI](https://github.com/suuukii/g7gyro/actions/workflows/ci.yml/badge.svg)](https://github.com/suuukii/g7gyro/actions/workflows/ci.yml)
 
-> **Estado: em construção.** A leitura já funciona com o controle real no dongle, também em segundo plano,
-> como serviço. Falta testar dentro de um jogo. Detalhes em [docs/HANDOFF.md](docs/HANDOFF.md).
+Usa o giroscópio e o acelerômetro do **GameSir G7 Pro – Edição Zenless Zone Zero** em jogos no Windows, sem o
+GameSir Nexus aberto e sem alterar nada na memória do controle.
 
-| Parte | Estado |
-|---|---|
-| Leitura do IMU (cabo e dongle) | funciona no dongle, em segundo plano como serviço; falta o cabo |
-| Calibração e mapeamento gyro → analógico/mouse | lógica pronta; as saídas virtuais vêm na fase 4 |
-| Servidor DSU (Ryujinx, Cemu, Dolphin, Eden) | pronto, falta testar nos emuladores |
-| Serviço do Windows | funciona; liga e desliga com o controle |
-| Controle virtual (Steam Controller e DualSense) | funciona no serviço; falta testar em jogos |
-| Janela e ícone perto do relógio | funcionam |
-| Vibração | funciona no teste da janela; falta confirmar em jogos |
+> **Primeira versão.** Testada no Windows 11 com o controle no dongle. O cabo e outras edições do G7 Pro não foram
+> testados.
 
-## Testar no Windows
+## Instalar
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\test-windows.ps1
-```
+1. Baixe `g7gyro-…-setup.exe` em [Releases](https://github.com/suuukii/g7gyro/releases) e execute.
+2. Para os modos Steam, Ports nativos e DualSense, marque **Instalar o driver do controle virtual**.
+3. Abra o **g7gyro** pelo menu Iniciar, ligue o controle e escolha um modo.
 
-O script compila, guia os testes com o controle e grava o relatório em `reports\`.
-Detalhes em [docs/TESTING.md](docs/TESTING.md).
+O instalador não tem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen. Confira o arquivo com o
+`SHA256SUMS.txt` da mesma página. Para atualizar, execute o instalador novo. Para remover, use *Aplicativos
+instalados* no Windows; suas configurações ficam em `C:\Program Files\g7gyro`.
 
-Para usar direto com um emulador (DSU em `127.0.0.1:26760`):
+## Modos
 
-```powershell
-.\target\release\g7gyro-svc.exe --console --dump
-```
+| Modo | O que os jogos veem | Precisa do driver |
+|---|---|---|
+| Steam | um Steam Controller, com giroscópio e os quatro botões traseiros | sim |
+| Ports nativos | um DualShock 4 com giroscópio, para jogos que usam a SDL | sim |
+| DualSense | um DualSense com giroscópio; os efeitos dos gatilhos viram vibração no LT e no RT | sim |
+| Emuladores | movimento por DSU em `127.0.0.1:26760` (Cemu, Dolphin, Ryujinx) | não |
 
-Para usar em segundo plano, num terminal como administrador:
+A vibração dos gatilhos pode ser desligada nos ajustes.
 
-```powershell
-.\target\release\g7gyro-svc.exe --install     # instala ou atualiza, em C:\Program Files\g7gyro
-.\target\release\g7gyro-svc.exe --uninstall
-```
+## Fechar é desligar
 
-O Windows inicia a leitura quando o controle conecta, e ela se encerra quando ele volta para a dock. Abra o **g7gyro**
-pelo menu Iniciar para escolher o modo, ajustar e testar; o botão direito no ícone perto do relógio tem "Switch mode".
+Fechar a janela deixa o g7gyro funcionando no ícone perto do relógio. Para desligar, use **Fechar e desligar o g7gyro**
+no ícone ou na janela: o G7 volta a ser um controle de Xbox comum. Não encerre pelo Gerenciador de Tarefas, porque o
+G7 pode continuar escondido; se acontecer, abra o g7gyro de novo.
+
+## Problemas conhecidos
+
+- **Controle em dobro na Steam:** acontece quando o g7gyro é aberto ou atualizado com a Steam já usando o G7. Desligue e
+  ligue o controle.
+- **Jogos com anti-cheat** podem não aceitar controles virtuais. O g7gyro desconecta o dele enquanto um jogo ou o
+  cliente da Riot está aberto, mas não há garantia de nenhum fabricante. Use por sua conta.
+- **GameSir Nexus:** o g7gyro pausa enquanto ele está aberto.
+
+## Como funciona
+
+Um serviço do Windows lê o controle e inicia quando ele conecta. A janela e o ícone rodam como usuário comum e só
+pedem mudanças ao serviço. Ver [PROTOCOL.md](docs/PROTOCOL.md), [SECURITY.md](docs/SECURITY.md) e, para os testes com o
+controle, [TESTING.md](docs/TESTING.md).
 
 ## Desenvolver no Windows
 
@@ -49,7 +59,11 @@ cd g7gyro
 powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1   # confere e oferece instalar o que falta
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
+powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1   # instalador em dist\, com o Inno Setup 6
 ```
+
+Para uma versão nova: mude `version` no `Cargo.toml`, atualize o `CHANGELOG.md` e envie uma tag `vX.Y.Z`. O GitHub gera o
+instalador e deixa a versão como rascunho.
 
 ## Desenvolver no Mac
 

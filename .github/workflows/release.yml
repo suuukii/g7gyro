@@ -1,0 +1,37 @@
+# A tag such as v0.1.0 builds the installer and leaves it in a draft release, for
+# someone to review and publish.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the tag matches the version
+        run: |
+          if (-not (Select-String -Path Cargo.toml -SimpleMatch ('version = "' + $env:TAG.Substring(1) + '"') -Quiet)) { throw "Cargo.toml has another version" }
+      - run: rustup toolchain install 1.100 --profile minimal && rustup default 1.100
+        shell: cmd
+      - run: cargo test --locked --workspace
+      - name: Install Inno Setup
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+      - run: .\scripts\build-release.ps1
+        shell: powershell
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem dist -File | ForEach-Object FullName
+          gh release create $env:TAG $files --draft --verify-tag --title "g7gyro $env:TAG" --notes-file CHANGELOG.md

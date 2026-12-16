@@ -3,6 +3,7 @@
 
 # Rust
 target/
+dist/
 **/*.rs.bk
 fuzz/artifacts/
 fuzz/corpus/
