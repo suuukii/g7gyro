@@ -8,6 +8,8 @@ mod options;
 #[cfg(windows)]
 mod pad;
 #[cfg(windows)]
+mod remote;
+#[cfg(windows)]
 mod service;
 
 use std::process::ExitCode;

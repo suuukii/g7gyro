@@ -11,12 +11,17 @@ use std::{
     thread,
     time::Duration,
 };
-use win_device::{Service, program_files, redirect_output, run_service};
+use win_device::{
+    Service, create_shortcut, program_files, redirect_output, run_service, set_start_with_windows,
+    start_service,
+};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const NAME: &str = "g7gyro";
 const EXE: &str = "g7gyro-svc.exe";
+/// The window and tray icon.
+const APP: &str = "g7gyro.exe";
 const CONFIG: &str = "config.toml";
 const LOG: &str = "g7gyro.log";
 const STATS: &str = "last-session.json";
@@ -43,7 +48,8 @@ fn serve() -> Result<()> {
     redirect_output(File::create(folder.join(LOG))?)?;
     let config = folder.join(CONFIG);
     console::run(&Options {
-        config: config.exists().then_some(config),
+        config: config.exists().then(|| config.clone()),
+        service: Some(config),
         stats: Some(folder.join(STATS)),
         ..Default::default()
     })
@@ -71,7 +77,17 @@ pub fn install() -> Result<()> {
         )
         .map_err(explain)?;
     }
-    println!("Serviço instalado em {}. Para iniciar: sc start {NAME}", folder.display());
+    Service::start_with_controller(NAME).map_err(explain)?;
+    let (new, app) = (source.with_file_name(APP), folder.join(APP));
+    if new != app && new.exists() {
+        retry(|| fs::copy(&new, &app).map(drop))
+            .map_err(|e| format!("não consegui copiar {APP}: {e}. Feche o g7gyro e repita."))?;
+        create_shortcut("g7gyro", &app)?;
+    }
+    // A controller that is already connected would not start it. Without one, it
+    // ends by itself.
+    start_service(NAME)?;
+    println!("Serviço instalado em {}. Ele inicia quando o controle conecta.", folder.display());
     Ok(())
 }
 
@@ -82,11 +98,13 @@ pub fn uninstall() -> Result<()> {
         service.stop()?;
         service.delete()?;
     }
+    // Best effort: it may belong to another user.
+    let _ = set_start_with_windows(None);
     if std::env::current_exe()? == folder.join(EXE) {
         println!("Serviço removido. Falta apagar a pasta {}", folder.display());
         return Ok(());
     }
-    for file in [EXE, LOG, STATS] {
+    for file in [EXE, APP, LOG, STATS] {
         retry(|| remove(&folder.join(file)))?;
     }
     // Fails when the configuration is still there, which is fine.

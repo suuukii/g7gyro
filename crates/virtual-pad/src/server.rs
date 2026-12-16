@@ -117,6 +117,7 @@ fn handshake(mut stream: TcpStream, shared: &Arc<Shared>) -> io::Result<()> {
     let model: Box<dyn Model> = match shared.kind {
         Kind::SteamController { firmware } => Box::new(SteamController::new(firmware)),
         Kind::DualSense => Box::new(DualSense::new()),
+        Kind::DualShock4 => return Err(io::ErrorKind::Unsupported.into()),
     };
     let descriptors = model.descriptors();
     let record = usbip::device_record(BUS_ID, &descriptors.device, &descriptors.configuration);

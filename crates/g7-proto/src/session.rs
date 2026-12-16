@@ -9,7 +9,7 @@ const HEARTBEAT_INTERVAL: Duration = Duration::from_millis(250);
 const SILENCE: Duration = Duration::from_secs(1);
 const MAX_RETRIES: u32 = 5;
 
-/// The only messages this app can send to the controller. Neither of them writes
+/// Besides vibration, the only messages this app can send to the controller. None writes
 /// anything to its memory; configuration commands deliberately do not exist here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SessionMessage {

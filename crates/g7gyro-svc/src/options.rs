@@ -17,6 +17,9 @@ pub struct Options {
     pub config: Option<PathBuf>,
     pub capture: Option<PathBuf>,
     pub stats: Option<PathBuf>,
+    /// Set in the service: where to save what the window changes. The service also
+    /// ends by itself when there is no controller.
+    pub service: Option<PathBuf>,
 }
 
 #[derive(Debug, PartialEq)]

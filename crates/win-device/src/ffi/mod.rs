@@ -9,8 +9,16 @@ pub mod control;
 #[cfg(windows)]
 pub mod devices;
 #[cfg(windows)]
+pub mod pipe;
+#[cfg(windows)]
+mod security;
+#[cfg(windows)]
 pub mod service;
 #[cfg(windows)]
+pub mod shell;
+#[cfg(windows)]
 pub mod system;
+#[cfg(windows)]
+pub mod tray;
 #[cfg(windows)]
 pub mod window;

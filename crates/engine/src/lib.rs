@@ -6,7 +6,7 @@ mod stats;
 
 pub use stats::{Stats, Summary};
 
-use config::Config;
+use config::{Config, Mode, Paddles};
 use dsu::{Battery, PadData, buttons1, buttons2};
 use g7_proto::{Button, Buttons, Telemetry};
 use imu::{Converter, Motion};
@@ -15,6 +15,8 @@ use mapper::Mapper;
 pub struct Engine {
     converter: Converter,
     mapper: Mapper,
+    paddles: Paddles,
+    sensitivity: f32,
     stats: Stats,
     last_us: Option<u64>,
 }
@@ -33,6 +35,11 @@ impl Engine {
         Self {
             converter: config.imu.converter(),
             mapper: Mapper::new(config.mapper.clone()),
+            paddles: match config.mode {
+                Mode::Steam => Paddles::default(),
+                _ => config.pad.paddles.clone(),
+            },
+            sensitivity: config.pad.gyro_sensitivity,
             stats: Stats::default(),
             last_us: None,
         }
@@ -45,17 +52,27 @@ impl Engine {
     /// Handles one payload received at `micros` on any monotonic clock.
     /// Returns `None` for anything that is not an input frame.
     pub fn process(&mut self, micros: u64, payload: &[u8]) -> Option<Sample> {
-        let telemetry = Telemetry::parse(payload)?;
-        let motion = self.converter.convert(telemetry.gyro, telemetry.accel);
+        let mut telemetry = Telemetry::parse(payload)?;
+        self.press_paddles(&mut telemetry);
+        let mut motion = self.converter.convert(telemetry.gyro, telemetry.accel);
         let elapsed = self.last_us.replace(micros).map_or(0, |last| micros.saturating_sub(last));
         self.stats.push(micros);
         let dt = elapsed as f32 / 1e6;
-        Some(Sample {
-            telemetry,
-            motion,
-            pad: pad_data(&telemetry, &motion, micros),
-            aim: self.mapper.update(motion.gyro_dps, telemetry.raw_buttons, dt),
-        })
+        // The mapper has sensitivities of its own.
+        let aim = self.mapper.update(motion.gyro_dps, telemetry.raw_buttons, dt);
+        motion.gyro_dps = motion.gyro_dps.map(|v| v * self.sensitivity);
+        Some(Sample { telemetry, motion, pad: pad_data(&telemetry, &motion, micros), aim })
+    }
+
+    fn press_paddles(&self, t: &mut Telemetry) {
+        for (_, target) in self.paddles.assigned().filter(|(p, _)| t.raw_buttons.contains(*p)) {
+            t.buttons = t.buttons.with(target);
+            match target {
+                Button::Lt => t.triggers[0] = u8::MAX,
+                Button::Rt => t.triggers[1] = u8::MAX,
+                _ => {}
+            }
+        }
     }
 }
 
@@ -157,6 +174,29 @@ mod tests {
         p[51] = 0x2F; // finger is on A
         let pad = Engine::new(&Config::default()).process(0, &p).unwrap().pad;
         assert_eq!(pad.buttons2, buttons2::CIRCLE);
+    }
+
+    #[test]
+    fn paddles_press_other_buttons_except_for_steam() {
+        let mut p = payload();
+        p[53] = 0x08; // L4
+        let mut config = Config::default();
+        config.pad.paddles.l4 = Some(Button::Rt);
+        let sample = Engine::new(&config).process(0, &p).unwrap();
+        assert_eq!((sample.pad.buttons2, sample.pad.r2), (buttons2::R2, 255));
+        config.mode = Mode::Steam;
+        let sample = Engine::new(&config).process(0, &p).unwrap();
+        assert_eq!((sample.pad.buttons2, sample.pad.r2), (0, 0));
+    }
+
+    #[test]
+    fn sensitivity_scales_the_rotation() {
+        let mut p = payload();
+        p[13..15].copy_from_slice(&160i16.to_le_bytes());
+        let mut config = Config::default();
+        config.pad.gyro_sensitivity = 2.0;
+        let motion = Engine::new(&config).process(0, &p).unwrap().motion;
+        assert_eq!((motion.gyro_dps[0], motion.accel_g[1]), (20.0, 1.0));
     }
 
     #[test]

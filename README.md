@@ -11,9 +11,10 @@ GameSir Nexus aberto e sem alterar nada no controle.
 | Leitura do IMU (cabo e dongle) | funciona no dongle, em segundo plano como serviço; falta o cabo |
 | Calibração e mapeamento gyro → analógico/mouse | lógica pronta; as saídas virtuais vêm na fase 4 |
 | Servidor DSU (Ryujinx, Cemu, Dolphin, Eden) | pronto, falta testar nos emuladores |
-| Serviço do Windows | funciona, com início manual |
+| Serviço do Windows | funciona; liga e desliga com o controle |
 | Controle virtual (Steam Controller e DualSense) | funciona no serviço; falta testar em jogos |
-| Vibração, interface | não iniciadas |
+| Janela e ícone perto do relógio | funcionam |
+| Vibração | funciona no teste da janela; falta confirmar em jogos |
 
 ## Testar no Windows
 
@@ -34,9 +35,11 @@ Para usar em segundo plano, num terminal como administrador:
 
 ```powershell
 .\target\release\g7gyro-svc.exe --install     # instala ou atualiza, em C:\Program Files\g7gyro
-sc.exe start g7gyro                            # liga (sc.exe stop g7gyro desliga)
 .\target\release\g7gyro-svc.exe --uninstall
 ```
+
+O Windows inicia a leitura quando o controle conecta, e ela se encerra quando ele volta para a dock. Abra o **g7gyro**
+pelo menu Iniciar para escolher o modo, ajustar e testar; o botão direito no ícone perto do relógio tem "Switch mode".
 
 ## Desenvolver no Windows
 
@@ -69,10 +72,12 @@ cargo run -p dsu-probe                          # em outro terminal
 | `mapper` | gyro → analógico/mouse |
 | `dsu` | servidor e cliente DSU |
 | `config` | arquivo TOML e validação |
+| `control` | o que a janela pode pedir ao serviço |
 | `engine` | junta os anteriores: um pacote entra, os estados das saídas saem |
 | `virtual-pad` | Steam Controller e DualSense virtuais, pelo driver libvirtualgamepad |
 | `win-device` | canal GIP do Windows; todo o `unsafe` fica em `ffi` |
 | `g7gyro-svc` | o processo de segundo plano (serviço ou console) |
+| `g7gyro-ui` | a janela e o ícone perto do relógio (`g7gyro.exe`) |
 | `tools/*` | `dsu-probe`, `replay` e `g7gyro-diag` (testes guiados) |
 
 Licença: MIT ou Apache-2.0, à sua escolha. Ver também [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

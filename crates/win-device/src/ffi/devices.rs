@@ -6,7 +6,8 @@ use windows::Win32::{
         DeviceAndDriverInstallation::{
             CM_DEVNODE_STATUS_FLAGS, CM_GETIDLIST_FILTER_PRESENT, CM_Get_DevNode_PropertyW,
             CM_Get_DevNode_Status, CM_Get_Device_ID_List_SizeW, CM_Get_Device_ID_ListW,
-            CM_LOCATE_DEVNODE_NORMAL, CM_Locate_DevNodeW, CM_PROB, CR_SUCCESS, DN_STARTED,
+            CM_Get_Device_IDW, CM_Get_Parent, CM_LOCATE_DEVNODE_NORMAL, CM_Locate_DevNodeW,
+            CM_PROB, CR_SUCCESS, DN_STARTED, MAX_DEVICE_ID_LEN,
         },
         Properties::{
             DEVPKEY_Device_CompatibleIds, DEVPKEY_Device_HardwareIds, DEVPKEY_Device_Service,
@@ -32,6 +33,31 @@ pub struct Device {
 impl Device {
     pub fn identity(&self) -> Identity {
         Identity::from_product(self.product)
+    }
+}
+
+/// Whether the controller itself is there. The dongle is always present; Windows'
+/// Xbox driver adds this child, with Microsoft's ids, only while a controller is
+/// connected to it (measured; see `docs/PROTOCOL.md`).
+pub fn controller_connected() -> bool {
+    present_instances().iter().any(|id| {
+        id.to_ascii_uppercase().starts_with(r"USB\VID_045E&PID_02FF&IG_")
+            && parent(id).is_some_and(|p| p.to_ascii_uppercase().contains("VID_3537"))
+    })
+}
+
+fn parent(instance: &str) -> Option<String> {
+    let name = HSTRING::from(instance);
+    let (mut node, mut parent) = (0, 0);
+    let mut buffer = [0; MAX_DEVICE_ID_LEN as usize + 1];
+    // SAFETY: `name` is null-terminated; it and the out parameters outlive the
+    // calls, and the binding passes the buffer together with its length.
+    unsafe {
+        (CM_Locate_DevNodeW(&mut node, &name, CM_LOCATE_DEVNODE_NORMAL) == CR_SUCCESS
+            && CM_Get_Parent(&mut parent, node, 0) == CR_SUCCESS
+            && CM_Get_Device_IDW(parent, &mut buffer, 0) == CR_SUCCESS)
+            .then(|| split_list(&buffer).pop())
+            .flatten()
     }
 }
 

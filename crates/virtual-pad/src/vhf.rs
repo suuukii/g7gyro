@@ -25,6 +25,7 @@ const DESTROY: u32 = control_code(0x802);
 const INPUT: u32 = control_code(0x803);
 const FEEDBACK: u32 = control_code(0x804);
 const MOTION: u32 = control_code(0x806);
+const BATTERY: u32 = control_code(0x807);
 const ATTRIBUTES: u32 = control_code(0x808);
 
 const ACCELEROMETER: u8 = 1;
@@ -32,6 +33,14 @@ const GYROSCOPE: u8 = 2;
 /// The only attribute replaced; the driver keeps its own answer for the others.
 const FIRMWARE: u32 = 1;
 
+const DISCHARGING: u8 = 2;
+const CHARGING: u8 = 3;
+const FULL: u8 = 4;
+/// Keeps the level that the driver already has.
+const UNKNOWN_LEVEL: u8 = 0xFF;
+
+const GENERIC_RUMBLE_RGB: u16 = 1;
+const GENERIC_RUMBLE: u16 = 3;
 const PLAYSTATION_OUTPUT: u16 = 5;
 const STEAM_HAPTIC: u16 = 6;
 const TRIGGERS_VALID: u8 = 2;
@@ -50,8 +59,10 @@ const fn control_code(function: u32) -> u32 {
 pub struct VhfPad {
     call: Transport,
     /// Share is the "..." button on a Steam Controller, and the touchpad's click
-    /// on a DualSense.
+    /// on Sony's controllers.
     share: u32,
+    /// What the driver was last told: level and state.
+    battery: Option<[u8; 2]>,
 }
 
 impl VhfPad {
@@ -59,6 +70,7 @@ impl VhfPad {
         let (profile, share): (u16, u32) = match kind {
             Kind::SteamController { .. } => (9, 0x20_0000),
             Kind::DualSense => (6, 0x10_0000),
+            Kind::DualShock4 => (5, 0x10_0000),
         };
         let mut info = [0; INFO_LEN];
         let length = call(QUERY_INFO, &request(&[]), &mut info)?;
@@ -72,7 +84,7 @@ impl VhfPad {
         }
 
         call(CREATE, &request(&[&ID.to_le_bytes(), &profile.to_le_bytes(), &[0; 2]]), &mut [])?;
-        let mut pad = Self { call, share };
+        let mut pad = Self { call, share, battery: None };
         if let Kind::SteamController { firmware } = kind {
             let words = [ID, FIRMWARE, firmware, 0, 0, 0].map(u32::to_le_bytes);
             pad.send(ATTRIBUTES, &[words.as_flattened(), &[0; 48]])?;
@@ -95,6 +107,20 @@ impl VhfPad {
             INPUT,
             &[&ID.to_le_bytes(), &buttons, sticks.as_flattened(), &state.triggers, &[0; 2]],
         )
+    }
+
+    pub fn battery(&mut self, percent: Option<u8>, charging: bool) -> io::Result<()> {
+        let state = match percent {
+            Some(100) if charging => FULL,
+            _ if charging => CHARGING,
+            _ => DISCHARGING,
+        };
+        let battery = [percent.unwrap_or(UNKNOWN_LEVEL), state];
+        if self.battery != Some(battery) {
+            self.send(BATTERY, &[&ID.to_le_bytes(), &battery, &[0; 2]])?;
+            self.battery = Some(battery);
+        }
+        Ok(())
     }
 
     /// Everything games sent since the last call.
@@ -182,6 +208,9 @@ fn decode(event: &[u8; EVENT_LEN]) -> Vec<Feedback> {
             }
             all
         }
+        GENERIC_RUMBLE | GENERIC_RUMBLE_RGB => {
+            vec![Feedback::Rumble { low: word(16), high: word(18) }]
+        }
         // Length, three reserved bytes, then the report as the game wrote it.
         STEAM_HAPTIC if payload[4] == STEAM_RUMBLE && payload[0] >= 10 => {
             vec![Feedback::Rumble { low: word(24), high: word(27) }]
@@ -266,6 +295,26 @@ mod tests {
         assert_eq!((gyro[12], [16, 20, 24].map(|at| long(gyro, at))), (2, [1000, -2000, 500]));
         assert_eq!(long(input, 12), 0x8_1000);
         assert_eq!(input[16..], [1, 0, 2, 0, 3, 0, 0xFC, 0xFF, 5, 6, 0, 0]);
+    }
+
+    #[test]
+    fn battery_is_sent_only_when_it_changes() {
+        let (driver, call) = driver(0x17C);
+        let mut pad = VhfPad::plug_in(call, Kind::DualShock4).unwrap();
+        for (percent, charging) in [
+            (Some(80), false),
+            (Some(80), false),
+            (Some(80), true),
+            (Some(100), true),
+            (None, false),
+        ] {
+            pad.battery(percent, charging).unwrap();
+        }
+        let requests = &driver.lock().unwrap().requests;
+        let sent: Vec<_> = requests.iter().filter(|(code, _)| *code == 0x22E01C).collect();
+        assert!(sent.iter().all(|(_, input)| input.len() == 16));
+        let sent: Vec<_> = sent.iter().map(|(_, input)| [input[12], input[13]]).collect();
+        assert_eq!(sent, [[80, 2], [80, 3], [100, 4], [0xFF, 2]]);
     }
 
     #[test]

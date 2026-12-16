@@ -15,14 +15,18 @@ depois [PROTOCOL.md](PROTOCOL.md) e `reports/latest.md`. Atualize ou apague este
 | **Leitura em segundo plano** | ✅ como `LocalSystem` (62,4 Hz, com movimento e botões no XInput); ❌ como usuário comum |
 | Memória e CPU do serviço | ❌ 16,8 MB e 0,82% como serviço (metas: 8 MB e 0,5%) |
 | Cabo (`105D`), inclinação do sensor (8,1°) | não testados |
-| Serviço do Windows | ✅ instala, inicia, para, atualiza e remove; início manual |
+| Serviço do Windows | ✅ instala, atualiza e remove; o Windows o inicia quando o controle conecta |
 | Controle virtual (Steam Controller e DualSense) | ✅ no serviço, reconhecido pelo Windows e pela Steam; falta jogar |
-| Vibração no controle real, HidHide, interface, instalador | não iniciados |
+| Janela (modo, ajustes, teste) e ícone com "Switch mode" | ✅ `g7gyro.exe`, instalado junto com o serviço |
+| Vibração no controle real | ✅ com o teste da janela; falta confirmar num jogo, e os gatilhos (só no modo DualSense) |
+| Bateria no controle virtual | enviada ao driver; falta confirmar o que a Steam mostra |
+| Comandos duplicados | ❌ a Steam e os jogos também veem o G7 como Xbox (`045E:02FF`); `scripts/steam-ignore-xbox.ps1` ainda não testado na Steam |
+| HidHide, instalador | não iniciados |
 
 ## O serviço
 
 Aprovado pelo dono do projeto e instalado no PC dele em 2026-12-15. `g7gyro-svc --install` instala ou atualiza,
-`--uninstall` remove; os dois exigem administrador. Para ligar: `sc start g7gyro`. O log e as medições da última
+`--uninstall` remove; os dois exigem administrador. Feche o ícone antes de atualizar. O log e as medições da última
 sessão ficam em `C:\Program Files\g7gyro`. Instalar, iniciar, parar, atualizar e remover foram testados no Windows 11.
 
 ## Próximo passo: ports nativos
@@ -40,8 +44,10 @@ Depois: testar com um jogo em foco, repetir no cabo, fazer o giro de 360° na me
 - **Emuladores:** o servidor DSU atual.
 - **DualSense virtual:** recebe os efeitos de gatilho do PS5, a traduzir em vibração nos gatilhos do G7. Só
   este modo vibra os gatilhos; Steam e ports recebem apenas a vibração comum.
-- **Futuro:** uma aba de configurações gerais e um ícone na bandeja; no botão direito, o submenu "Switch mode"
-  lista os modos.
+- **Janela e ícone:** pedidos e feitos em 2026-12-15. O ícone e a janela são processos separados, para a janela só
+  gastar memória aberta (cerca de 118 MB privados; o ícone usa 2,3 MB e o serviço, 3,1 MB).
+- **Liga e desliga sozinho:** o Windows inicia o serviço quando o controle conecta ao dongle, e ele sai 10 s depois que
+  o controle some ou no modo Desligado. Ver "Saber se o controle está ligado" em [PROTOCOL.md](PROTOCOL.md).
 
 ### Controle virtual
 
@@ -49,12 +55,13 @@ Driver: [libvirtualgamepad](https://github.com/Nonary/libvirtualgamepad) 0.1.0-b
 2026-12-15 sabendo que a reação do Vanguard é desconhecida. `scripts/virtual-pad-driver.ps1 -Action
 Install|Status|Remove` cuida do driver e do certificado. Ele não instala o driver de mouse de kernel do pacote.
 
-O modo fica em `C:\Program Files\g7gyro\config.toml`:
+O modo é trocado pela janela ou pelo ícone, e fica em `C:\Program Files\g7gyro\config.toml`:
 
 ```toml
-[virtual_pad]
-kind = "steam"   # ou "dualsense", ou "none"
+mode = "steam"   # "ports" (DualShock 4), "emulators" (DSU), "dualsense" ou "off"
 ```
+
+- O crate `control` define o que a janela pode pedir ao serviço; `g7gyro-svc/src/remote.rs` atende.
 
 - `virtual-pad/src/vhf.rs` fala com o driver, e `g7gyro-svc/src/pad.rs` liga e desliga o controle.
 - **Jogos da Riot:** com um deles, o Riot Client ou `vgc.exe` aberto, o controle virtual é desconectado. Não
@@ -63,7 +70,7 @@ kind = "steam"   # ou "dualsense", ou "none"
   controle real (dongle) sem perda, com 2,7% de um núcleo e 16,1 MB.
 - **Falta:** jogar com ele; passar a vibração ao controle real (`VhfPad::feedback` já a lê); e evitar a entrada
   dobrada, porque o G7 continua visível como controle de Xbox.
-- `virtual-pad-test steam|dualsense` liga um controle com movimento simulado.
+- `virtual-pad-test steam|dualsense|dualshock4` liga um controle com movimento simulado.
 
 O servidor USB/IP do mesmo crate ficou de reserva, sem uso. **Não instale o usbip-win2 com o Vanguard no PC:** um
 guia público usa USB/IP para contornar o bloqueio de entrada do Vanguard (RiotVanguard/Vanguard#70), e há um relato

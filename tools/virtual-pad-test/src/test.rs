@@ -8,7 +8,7 @@ use std::{
 use virtual_pad::{Kind, PadState, VhfPad, vhf};
 use win_device::{ControlDevice, riot_running};
 
-const USAGE: &str = "uso: virtual-pad-test <steam|dualsense> [--seconds <n>]";
+const USAGE: &str = "uso: virtual-pad-test <steam|dualsense|dualshock4> [--seconds <n>]";
 const STEAM_UPDATER: &str = r"C:\Program Files (x86)\Steam\bin\hardwareupdater\hardwareupdater.cfg";
 const RIOT: &str = "há um jogo ou cliente da Riot aberto; feche-o antes do teste";
 
@@ -22,6 +22,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let kind = match kind {
         "steam" => Kind::SteamController { firmware: steam_firmware() },
         "dualsense" => Kind::DualSense,
+        "dualshock4" => Kind::DualShock4,
         _ => return Err(USAGE.into()),
     };
     if riot_running() {

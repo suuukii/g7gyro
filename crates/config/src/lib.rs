@@ -1,8 +1,14 @@
 //! The configuration file: schema, defaults and validation.
 #![forbid(unsafe_code)]
 
+use g7_proto::Button;
 use serde::{Deserialize, Serialize};
-use std::{fmt, fs::File, io::Read, path::Path};
+use std::{
+    fmt,
+    fs::{self, File},
+    io::{self, Read},
+    path::Path,
+};
 
 /// Larger files are refused before parsing.
 const MAX_BYTES: u64 = 64 * 1024;
@@ -10,42 +16,91 @@ const MAX_BYTES: u64 = 64 * 1024;
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    pub mode: Mode,
+    pub pad: Pad,
     pub dsu: Dsu,
     pub imu: imu::Calibration,
     pub mapper: mapper::Settings,
-    pub virtual_pad: VirtualPad,
 }
 
-/// The controller that games see, which needs the libvirtualgamepad driver.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct VirtualPad {
-    pub kind: PadKind,
-    /// Firmware build the Steam Controller reports. Steam offers an update for any
-    /// build other than the one it ships.
-    pub steam_firmware: Option<u32>,
-}
-
+/// Who the motion data is for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum PadKind {
-    #[default]
-    None,
+pub enum Mode {
+    /// Leaves the controller alone.
+    Off,
+    /// A virtual Steam Controller, with all four paddles.
     Steam,
+    /// A virtual DualShock 4, which games that use SDL know how to read.
+    Ports,
+    /// The DSU server.
+    #[default]
+    Emulators,
+    /// A virtual DualSense.
     Dualsense,
+}
+
+impl Mode {
+    pub const ALL: [Self; 5] =
+        [Self::Steam, Self::Ports, Self::Emulators, Self::Dualsense, Self::Off];
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Pad {
+    /// Multiplies the rotation speed that games see.
+    pub gyro_sensitivity: f32,
+    /// Firmware build the Steam Controller reports. Steam offers an update for any
+    /// build other than the one it ships.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steam_firmware: Option<u32>,
+    pub paddles: Paddles,
+}
+
+impl Default for Pad {
+    fn default() -> Self {
+        Self { gyro_sensitivity: 1.0, steam_firmware: None, paddles: Paddles::default() }
+    }
+}
+
+/// What each paddle presses. Not used in the Steam mode, where games and Steam see
+/// the paddles themselves.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Paddles {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub l4: Option<Button>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r4: Option<Button>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub l5: Option<Button>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r5: Option<Button>,
+}
+
+impl Paddles {
+    /// Each assigned paddle with what it presses.
+    pub fn assigned(&self) -> impl Iterator<Item = (Button, Button)> {
+        let all = [
+            (Button::L4, self.l4),
+            (Button::R4, self.r4),
+            (Button::L5, self.l5),
+            (Button::R5, self.r5),
+        ];
+        all.into_iter().filter_map(|(paddle, target)| Some((paddle, target?)))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Dsu {
-    pub enabled: bool,
     /// The server always listens on 127.0.0.1; only the port can change.
     pub port: u16,
 }
 
 impl Default for Dsu {
     fn default() -> Self {
-        Self { enabled: true, port: 26760 }
+        Self { port: 26760 }
     }
 }
 
@@ -87,7 +142,19 @@ impl Config {
         Ok(config)
     }
 
+    /// Replaces the file in one step, so that a crash cannot leave half of it.
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        let text = toml::to_string(self).map_err(io::Error::other)?;
+        let temporary = path.with_extension("tmp");
+        fs::write(&temporary, text)?;
+        fs::rename(&temporary, path)
+    }
+
     pub fn validate(&self) -> Result<(), &'static str> {
+        // `contains` is false for NaN, so this also rejects it.
+        if !(0.1..=10.0).contains(&self.pad.gyro_sensitivity) {
+            return Err("pad.gyro_sensitivity must be between 0.1 and 10");
+        }
         if self.dsu.port == 0 {
             return Err("dsu.port must not be 0");
         }
@@ -116,8 +183,9 @@ mod tests {
         assert_eq!(config.imu.counts_per_dps, 16.0);
         assert_eq!(config.mapper.target, mapper::Target::Mouse);
         assert_eq!(config.dsu, Dsu::default());
-        let config = Config::parse("[virtual_pad]\nkind = \"steam\"").unwrap();
-        assert_eq!(config.virtual_pad.kind, PadKind::Steam);
+        let config = Config::parse("mode = \"steam\"\n[pad.paddles]\nl5 = \"a\"").unwrap();
+        assert_eq!(config.mode, Mode::Steam);
+        assert!(config.pad.paddles.assigned().eq([(Button::L5, Button::A)]));
     }
 
     #[test]
@@ -126,11 +194,24 @@ mod tests {
             "[dsu]\nport = 0",
             "[dsu]\nhost = \"0.0.0.0\"",
             "[imu]\ncounts_per_g = nan",
-            "[virtual_pad]\nkind = \"xbox\"",
+            "mode = \"xbox\"",
+            "[pad]\ngyro_sensitivity = 0",
             "oops",
         ] {
             assert!(Config::parse(text).is_err(), "{text}");
         }
         assert!(matches!(Config::parse(&" ".repeat(70_000)), Err(Error::TooLarge)));
+    }
+
+    #[test]
+    fn saved_files_load_again() {
+        let path = std::env::temp_dir().join(format!("g7gyro-{}.toml", std::process::id()));
+        let mut config = Config::default();
+        config.pad.paddles.r4 = Some(Button::Rt);
+        config.save(&path).unwrap();
+        config.mode = Mode::Off;
+        config.save(&path).unwrap();
+        assert_eq!(Config::load(&path).unwrap(), config);
+        fs::remove_file(path).unwrap();
     }
 }

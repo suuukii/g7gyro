@@ -27,7 +27,7 @@ repassa a jogos da Steam, a ports nativos e a emuladores por meio de um controle
 | Instalado em | 2026-12-15, 20:23 (UTC−3) |
 | Onde executa | Modo usuário (UMDF), sobre o Virtual HID Framework da Microsoft (`vhf.sys`) |
 | Dispositivo | `ROOT\VIBESHINEVIRTUALGAMEPAD` |
-| Controles criados | Steam Controller (`28DE:1302`) ou DualSense (`054C:0CE6`) |
+| Controles criados | Steam Controller (`28DE:1302`), DualSense (`054C:0CE6`) ou DualShock 4 (`054C:09CC`) |
 | Sistema | Windows 11 Pro 10.0.26300, Secure Boot ligado |
 | Vanguard na data | 1.19.4-7+20261211.124248 |
 
@@ -57,7 +57,8 @@ criado neste computador, adicionado a `Root` e a `TrustedPublisher`:
 - Copia para o controle virtual os botões, os analógicos e o movimento do controle físico.
 - Não lê nem altera a memória de outros programas, não injeta código e não automatiza ações.
 - Não tenta se esconder do Vanguard nem interferir nele.
-- O controle virtual só existe enquanto o g7gyro está em execução. O serviço tem início manual.
+- O controle virtual só existe enquanto o g7gyro está em execução, com o controle físico conectado. O Windows inicia o
+  serviço quando o controle conecta, e ele se encerra cerca de 10 segundos depois que o controle sai.
 
 ## Proteção para jogos da Riot
 

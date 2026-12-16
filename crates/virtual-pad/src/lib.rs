@@ -28,6 +28,8 @@ pub enum Kind {
     },
     /// Sony's DualSense, with adaptive trigger effects.
     DualSense,
+    /// Sony's DualShock 4. Not available over USB/IP.
+    DualShock4,
 }
 
 impl Kind {

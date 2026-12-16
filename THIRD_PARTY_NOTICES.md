@@ -86,3 +86,8 @@ packet layouts and axis conventions.
 - [Dolphin](https://github.com/dolphin-emu/dolphin) (GPL-2.0-or-later)
 
 Because g7ctl and g7motion are GPL, do not port code from them into this project.
+
+## Window
+
+`g7gyro-ui` uses [egui and eframe](https://github.com/emilk/egui) (MIT OR Apache-2.0). They embed the Ubuntu Light and
+Hack fonts and two emoji fonts, under the Ubuntu Font Licence 1.0, the SIL Open Font License 1.1 and the MIT license.

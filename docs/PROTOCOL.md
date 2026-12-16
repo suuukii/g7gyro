@@ -30,6 +30,15 @@ dongle foi testado até agora (relatórios em `reports/`); a coluna "Evidência"
 - ⚠️ **SHARE + MENU não é uma simples troca de modo.** Segundo o g7ctl, apaga os remapeamentos de
   teclado/mouse do perfil ativo e da camada Shift. O g7gyro nunca pede isso sem avisar.
 
+## Saber se o controle está ligado
+
+O dongle (`105E`) fica presente mesmo com o controle desligado ou na dock. O driver Xbox do Windows cria um filho dele,
+`USB\VID_045E&PID_02FF&IG_00`, só enquanto há um controle conectado. Medido em 2026-12-15 pelo histórico do Windows: o
+filho chegou às 20:24:58 e saiu às 20:34:56, e os quatro lugares do XInput ficaram vazios depois disso. O filho
+`HID\VID_045E&PID_02FF&IG_00` traz a interface XUSB (`EC87F1E3-C13B-4100-B5F7-8B84D54260CB`), que o Windows usa como
+gatilho para iniciar o serviço. Esses números são os mesmos para qualquer controle de Xbox; por isso o g7gyro confere se
+o pai é da GameSir (`3537`).
+
 ## Como o canal é aberto no Windows
 
 O G7 InputBridge atual **não usa o GameInput** para a telemetria; usa
@@ -57,6 +66,13 @@ então comandos de configuração (`03`, `04`...) não podem ser enviados nem po
 
 Abrir e fechar sessões em sequência pode travar o firmware (g7ctl). Por isso há uma pausa de 5 s antes
 de reabrir depois de uma falha.
+
+## Vibração
+
+Comando padrão do Xbox: Command / `09`, com `00 0F LT RT grave agudo FF 00 00` (forças de 0 a 100). Dura no máximo 2,55 s
+e é repetido a cada 1 s, para o controle parar sozinho se o programa morrer. Medido no dongle em 2026-12-15: o tremor no
+acelerômetro subiu de cerca de 0,002 g para 0,10 a 0,39 g em seis de seis tentativas. Os motores dos gatilhos e o cabo não
+foram testados.
 
 ## Telemetria (id `10`)
 

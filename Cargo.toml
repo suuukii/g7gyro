@@ -16,6 +16,7 @@ imu = { path = "crates/imu" }
 mapper = { path = "crates/mapper" }
 dsu = { path = "crates/dsu" }
 config = { path = "crates/config" }
+control = { path = "crates/control" }
 engine = { path = "crates/engine" }
 win-device = { path = "crates/win-device" }
 virtual-pad = { path = "crates/virtual-pad" }

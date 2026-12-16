@@ -1,19 +1,28 @@
-use crate::{options::Options, pad::Pad};
-use config::Config;
+use crate::{
+    options::Options,
+    pad::Pad,
+    remote::{self, Shared},
+};
+use config::{Config, Mode};
+use control::{Calibration, Input, Link, PadStatus};
 use engine::{Engine, Sample};
-use g7_proto::{Identity, capture};
+use g7_proto::{Button, Identity, Rumble, Telemetry, capture};
+use imu::RestMeter;
 use std::{
     error::Error,
     fs::File,
     io::{BufWriter, Write},
     path::PathBuf,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
 use win_device::{
-    Event, Live, LiveError, ctrl_c_pressed, list_devices, nexus_running, process_usage,
-    riot_running,
+    Event, Live, LiveError, controller_connected, ctrl_c_pressed, list_devices, nexus_running,
+    process_usage, riot_running,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -21,6 +30,14 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const DUMP_INTERVAL: Duration = Duration::from_millis(100);
 /// Upper bound on the reaction time to Ctrl+C and Nexus.
 const TICK: Duration = Duration::from_millis(250);
+/// How long the service stays without a controller. Long enough to change modes
+/// in a row, and for the dongle to reconnect.
+const GRACE: Duration = Duration::from_secs(10);
+/// Two seconds of telemetry.
+const CALIBRATION_SAMPLES: u32 = 125;
+/// The controller stops by itself 2.55 s after the last command.
+const RUMBLE_REPEAT: Duration = Duration::from_secs(1);
+const TEST_VIBRATION: Duration = Duration::from_secs(1);
 
 static NEXUS: AtomicBool = AtomicBool::new(false);
 static RIOT: AtomicBool = AtomicBool::new(false);
@@ -35,6 +52,18 @@ struct Latency {
 
 struct App<'a> {
     options: &'a Options,
+    shared: Arc<Shared>,
+    /// The configuration in use, and its version in `shared`.
+    config: Config,
+    version: u32,
+    /// Since when there is nothing to do.
+    idle_since: Option<Instant>,
+    /// A calibration under way, with its sample count.
+    meter: Option<(RestMeter, u32)>,
+    /// The last vibration sent, and when.
+    rumble: (Rumble, Instant),
+    /// Until when the window's test vibrates.
+    vibrate_until: Option<Instant>,
     start: Instant,
     engine: Engine,
     server: Option<dsu::Server>,
@@ -48,15 +77,12 @@ struct App<'a> {
 pub fn run(options: &Options) -> Result<()> {
     win_device::watch_ctrl_c()?;
     let config = load_config(options)?;
-    let server = if config.dsu.enabled {
-        let server = dsu::Server::start(config.dsu.port).map_err(|e| {
-            format!("não consegui abrir a porta {} (há outro servidor DSU?): {e}", config.dsu.port)
-        })?;
-        println!("Servidor DSU em {}", server.address());
-        Some(server)
-    } else {
-        None
-    };
+    let shared = Arc::new(Shared::new(config.clone(), options.service.clone()));
+    if options.service.is_some()
+        && let Err(e) = remote::serve(&shared)
+    {
+        eprintln!("A janela não vai conseguir falar com o serviço: {e}");
+    }
     let capture = match &options.capture {
         Some(path) => Some(capture::Writer::new(BufWriter::new(File::create(path)?))?),
         None => None,
@@ -64,15 +90,23 @@ pub fn run(options: &Options) -> Result<()> {
     watch_programs()?;
     let mut app = App {
         options,
+        version: shared.version(),
+        shared,
+        idle_since: None,
+        meter: None,
+        rumble: (Rumble::OFF, Instant::now()),
+        vibrate_until: None,
         start: Instant::now(),
         engine: Engine::new(&config),
-        server,
-        pad: Pad::new(&config.virtual_pad),
+        server: None,
+        pad: Pad::new(&config),
+        config,
         capture,
         latency: Latency::default(),
         dropped: 0,
         last_dump: None,
     };
+    app.start_dsu();
     app.run()?;
     app.finish()
 }
@@ -108,6 +142,56 @@ impl App<'_> {
         ctrl_c_pressed() || self.options.duration.is_some_and(|limit| self.start.elapsed() >= limit)
     }
 
+    /// Takes over what the window changed.
+    fn refresh(&mut self) {
+        let version = self.shared.version();
+        if version == self.version {
+            return;
+        }
+        self.version = version;
+        let old = std::mem::replace(&mut self.config, self.shared.config());
+        self.engine = Engine::new(&self.config);
+        self.pad.reconfigure(&self.config);
+        if self.config.mode != old.mode {
+            self.start_dsu();
+        }
+    }
+
+    /// Runs the emulator server only in its mode.
+    fn start_dsu(&mut self) {
+        self.server = None;
+        let mut problem = None;
+        if self.config.mode == Mode::Emulators {
+            let port = self.config.dsu.port;
+            match dsu::Server::start(port) {
+                Ok(server) => {
+                    println!("Servidor DSU em {}", server.address());
+                    self.server = Some(server);
+                }
+                Err(e) => {
+                    let text =
+                        format!("não consegui abrir a porta {port} (há outro servidor DSU?): {e}");
+                    eprintln!("{text}");
+                    problem = Some(text);
+                }
+            }
+        }
+        self.shared.update(|status| status.dsu_problem = problem);
+    }
+
+    /// Whether the service should end, so that it uses no memory while the
+    /// controller rests. Windows starts it again when a controller connects.
+    fn unneeded(&mut self) -> bool {
+        if self.options.service.is_none() {
+            return false;
+        }
+        if self.config.mode != Mode::Off && controller_connected() {
+            self.idle_since = None;
+            return false;
+        }
+        self.idle_since.get_or_insert_with(Instant::now).elapsed() >= GRACE
+    }
+
     fn run(&mut self) -> Result<()> {
         let mut said = String::new();
         let mut say = |message: String| {
@@ -117,24 +201,40 @@ impl App<'_> {
             }
         };
         while !self.done() {
+            if self.unneeded() {
+                println!("Sem controle conectado: encerrando.");
+                break;
+            }
+            self.refresh();
+            if self.config.mode == Mode::Off {
+                say("Modo desligado.".into());
+                self.shared.update(|s| s.link = Link::Waiting("O g7gyro está desligado.".into()));
+                thread::sleep(TICK);
+                continue;
+            }
             if NEXUS.load(Ordering::Relaxed) {
                 say("Nexus aberto — g7gyro pausado.".into());
-                thread::sleep(TICK);
+                self.shared.update(|s| s.link = Link::Nexus);
+                thread::sleep(4 * TICK);
                 continue;
             }
             let mut live = match Live::open(Duration::from_secs(2)) {
                 Ok(live) => live,
                 Err(LiveError::Unrecognized(product)) => {
-                    say(format!(
+                    let reason = format!(
                         "Controle GameSir com PID desconhecido {product:04X}, sem dados de movimento \
                          reconhecidos. Continuo tentando."
-                    ));
+                    );
+                    self.shared.update(|s| s.link = Link::Waiting(reason.clone()));
+                    say(reason);
                     self.pause(Duration::from_secs(5));
                     continue;
                 }
                 Err(_) => {
                     let products: Vec<_> = list_devices().iter().map(|d| d.product).collect();
-                    say(waiting(&products));
+                    let reason = waiting(&products);
+                    self.shared.update(|s| s.link = Link::Waiting(reason.clone()));
+                    say(reason);
                     continue;
                 }
             };
@@ -144,8 +244,20 @@ impl App<'_> {
             } else {
                 format!("Controle reconhecido pelo movimento, com PID novo {product:04X}.")
             });
+            self.shared.update(|s| s.link = Link::Connected);
             let end = self.session(&mut live);
+            if std::mem::replace(&mut self.rumble.0, Rumble::OFF) != Rumble::OFF {
+                let _ = live.rumble(Rumble::OFF); // it would stop by itself soon
+            }
+            self.vibrate_until = None;
             self.pad.unplug();
+            self.meter = None;
+            self.shared.update(|s| {
+                (s.link, s.pad, s.input) = (Link::Starting, PadStatus::Unplugged, None);
+                if s.calibration == Calibration::Running {
+                    s.calibration = Calibration::Idle;
+                }
+            });
             self.dropped += live.dropped();
             if let Some(server) = &self.server {
                 server.disconnect();
@@ -174,7 +286,14 @@ impl App<'_> {
     /// Reads until told to stop, or until the session fails.
     fn session(&mut self, live: &mut Live) -> std::result::Result<(), SessionEnd> {
         while !self.done() && !NEXUS.load(Ordering::Relaxed) {
+            self.refresh();
+            if self.config.mode == Mode::Off {
+                break;
+            }
             self.pad.allow(!RIOT.load(Ordering::Relaxed));
+            if self.shared.take_calibration() {
+                self.meter = Some(Default::default());
+            }
             let Some(received) = live.next(TICK)? else { continue };
             let Event::Telemetry(payload) = received.event else { continue };
             let micros = received.at.saturating_duration_since(self.start).as_micros() as u64;
@@ -183,6 +302,9 @@ impl App<'_> {
                 server.publish(&sample.pad);
             }
             self.pad.publish(&sample);
+            self.vibrate(live, sample.telemetry.triggers)?;
+            self.calibrate(&sample.telemetry);
+            self.show(&sample);
             self.latency.record(received.at.elapsed());
             if let Some(capture) = &mut self.capture {
                 capture.push(micros, &payload)?;
@@ -193,6 +315,72 @@ impl App<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Passes the game's vibration on to the controller.
+    fn vibrate(&mut self, live: &Live, triggers: [u8; 2]) -> std::result::Result<(), LiveError> {
+        if self.shared.take_vibration() {
+            self.vibrate_until = Some(Instant::now() + TEST_VIBRATION);
+        }
+        let rumble = if self.vibrate_until.is_some_and(|end| Instant::now() < end) {
+            let trigger = if self.config.mode == Mode::Dualsense { 60 } else { 0 };
+            Rumble { triggers: [trigger; 2], low: 60, high: 60 }
+        } else {
+            self.pad.rumble(triggers)
+        };
+        let (last, at) = self.rumble;
+        if rumble != last || (rumble != Rumble::OFF && at.elapsed() >= RUMBLE_REPEAT) {
+            live.rumble(rumble)?;
+            self.rumble = (rumble, Instant::now());
+        }
+        Ok(())
+    }
+
+    fn show(&self, sample: &Sample) {
+        let t = &sample.telemetry;
+        let paddles = [Button::L4, Button::R4, Button::L5, Button::R5];
+        let paddles = paddles.into_iter().filter(|b| t.raw_buttons.contains(*b));
+        let input = Input {
+            buttons: t.buttons.iter().chain(paddles).collect(),
+            sticks: t.sticks,
+            triggers: t.triggers,
+            gyro_dps: sample.motion.gyro_dps,
+            accel_g: sample.motion.accel_g,
+            battery_percent: t.battery_percent,
+            charging: t.charging,
+            rate_hz: self.engine.stats().summary().rate_hz,
+        };
+        let pad = self.pad.status();
+        self.shared.update(|s| (s.input, s.pad) = (Some(input), pad));
+    }
+
+    fn calibrate(&mut self, t: &Telemetry) {
+        let Some((meter, samples)) = &mut self.meter else { return };
+        meter.push(t.gyro, t.accel);
+        *samples += 1;
+        if *samples < CALIBRATION_SAMPLES {
+            return;
+        }
+        let rest = meter.finish().filter(|rest| rest.still);
+        self.meter = None;
+        let result = match rest {
+            None => Calibration::Moved,
+            Some(rest) => {
+                let saved = self.shared.change(|config| {
+                    let mut config = config.clone();
+                    config.imu.gyro_bias = rest.gyro_bias.map(|v| v as f32);
+                    config.validate().map(|()| config)
+                });
+                match saved {
+                    Ok(()) => Calibration::Done,
+                    Err(e) => {
+                        eprintln!("Calibração não salva: {e}");
+                        Calibration::Idle
+                    }
+                }
+            }
+        };
+        self.shared.update(|s| s.calibration = result);
     }
 
     fn finish(self) -> Result<()> {

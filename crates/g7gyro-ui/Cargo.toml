@@ -1,0 +1,21 @@
+[package]
+name = "g7gyro-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "g7gyro"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[target.'cfg(windows)'.dependencies]
+config.workspace = true
+control.workspace = true
+g7-proto.workspace = true
+win-device.workspace = true
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow"] }

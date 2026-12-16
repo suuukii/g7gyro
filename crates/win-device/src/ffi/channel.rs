@@ -5,7 +5,9 @@
 //! vendor commands for the controller.
 
 use super::aggregate::{self, Handler, Outer};
-use g7_proto::{Identity, PAYLOAD_LEN, SessionMessage, TELEMETRY_ID, VENDOR_ID, session};
+use g7_proto::{
+    Identity, PAYLOAD_LEN, Rumble, SessionMessage, TELEMETRY_ID, VENDOR_ID, rumble, session,
+};
 use std::{
     fmt,
     sync::{
@@ -334,6 +336,10 @@ impl Channel {
             session::COMMAND_ID,
             message.payload(),
         )
+    }
+
+    pub fn rumble(&self, rumble: Rumble) -> Result<()> {
+        self.0.provider.SendMessage(GipMessageClass::Command, rumble::COMMAND_ID, &rumble.payload())
     }
 
     /// Samples lost because this process did not read them in time.

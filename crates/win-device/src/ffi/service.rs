@@ -1,6 +1,6 @@
 //! Running as a Windows service, and registering one.
 
-use super::system::request_stop;
+use super::{security::Descriptor, system::request_stop};
 use std::{
     fs::File,
     os::windows::io::IntoRawHandle,
@@ -15,10 +15,11 @@ use std::{
 };
 use windows::Win32::{
     Foundation::{
-        ERROR_CALL_NOT_IMPLEMENTED, ERROR_SERVICE_DOES_NOT_EXIST, ERROR_SERVICE_NOT_ACTIVE,
-        ERROR_SERVICE_SPECIFIC_ERROR, ERROR_TIMEOUT, HANDLE, WIN32_ERROR,
+        ERROR_CALL_NOT_IMPLEMENTED, ERROR_SERVICE_ALREADY_RUNNING, ERROR_SERVICE_DOES_NOT_EXIST,
+        ERROR_SERVICE_NOT_ACTIVE, ERROR_SERVICE_SPECIFIC_ERROR, ERROR_TIMEOUT, HANDLE, WIN32_ERROR,
     },
-    Storage::FileSystem::DELETE,
+    Security::DACL_SECURITY_INFORMATION,
+    Storage::FileSystem::{DELETE, WRITE_DAC},
     System::{
         Com::CoTaskMemFree,
         Console::{STD_ERROR_HANDLE, STD_OUTPUT_HANDLE, SetStdHandle},
@@ -26,9 +27,19 @@ use windows::Win32::{
     },
     UI::Shell::{FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, SHGetKnownFolderPath},
 };
-use windows_core::{Error, HSTRING, PCWSTR, PWSTR, Result};
+use windows_core::{Error, GUID, HSTRING, PCWSTR, PWSTR, Result};
 
 const STOP_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// The interface of controllers that XInput can read.
+const XUSB: GUID = GUID::from_u128(0xec87f1e3_c13b_4100_b5f7_8b84d54260cb);
+/// What Windows' Xbox driver calls a controller, whoever made it.
+const XBOX_PAD: &str = r"HID\VID_045E&PID_02FF&IG_00";
+
+/// Windows' defaults for a service, plus the right to start it (RP) for users at
+/// the computer. They still cannot stop, change or replace it.
+const ACCESS: &str = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)\
+                      (A;;CCLCSWRPLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
 
 /// Returns whether the service ended well.
 type Body = fn() -> bool;
@@ -142,6 +153,20 @@ fn is(error: &Error, code: WIN32_ERROR) -> bool {
     error.code() == code.to_hresult()
 }
 
+/// Starts a service, which needs no administrator rights if its access rules say
+/// so. Already running is fine too.
+pub fn start_service(name: &str) -> Result<()> {
+    let manager = manager(SC_MANAGER_CONNECT)?;
+    // SAFETY: The handles are open and the name outlives the call.
+    unsafe {
+        let service = Handle(OpenServiceW(manager.0, &HSTRING::from(name), SERVICE_START)?);
+        match StartServiceW(service.0, None) {
+            Err(e) if is(&e, ERROR_SERVICE_ALREADY_RUNNING) => Ok(()),
+            result => result,
+        }
+    }
+}
+
 /// A registered service.
 pub struct Service(Handle);
 
@@ -190,6 +215,41 @@ impl Service {
                 SERVICE_CONFIG_DESCRIPTION,
                 Some(ptr::from_ref(&info).cast()),
             )
+        }
+    }
+
+    /// Has Windows start the service whenever an Xbox controller connects, and lets
+    /// users start it as well.
+    pub fn start_with_controller(name: &str) -> Result<()> {
+        let manager = manager(SC_MANAGER_CONNECT)?;
+        let access = SERVICE_CHANGE_CONFIG | SERVICE_START | WRITE_DAC.0;
+        let (mut interface, mut id): (GUID, Vec<u16>) =
+            (XUSB, XBOX_PAD.encode_utf16().chain([0]).collect());
+        let mut item = SERVICE_TRIGGER_SPECIFIC_DATA_ITEM {
+            dwDataType: SERVICE_TRIGGER_DATA_TYPE_STRING,
+            cbData: size_of_val(&id[..]) as u32,
+            pData: id.as_mut_ptr().cast(),
+        };
+        let mut trigger = SERVICE_TRIGGER {
+            dwTriggerType: SERVICE_TRIGGER_TYPE_DEVICE_INTERFACE_ARRIVAL,
+            dwAction: SERVICE_TRIGGER_ACTION_SERVICE_START,
+            pTriggerSubtype: &mut interface,
+            cDataItems: 1,
+            pDataItems: &mut item,
+        };
+        let info =
+            SERVICE_TRIGGER_INFO { cTriggers: 1, pTriggers: &mut trigger, ..Default::default() };
+        let rules = Descriptor::parse(ACCESS)?;
+        // SAFETY: The handles are open. `info` is the type this level asks for, and
+        // everything it points to, like `rules`, outlives the calls.
+        unsafe {
+            let service = Handle(OpenServiceW(manager.0, &HSTRING::from(name), access)?);
+            ChangeServiceConfig2W(
+                service.0,
+                SERVICE_CONFIG_TRIGGER_INFO,
+                Some(ptr::from_ref(&info).cast()),
+            )?;
+            SetServiceObjectSecurity(service.0, DACL_SECURITY_INFORMATION, rules.get())
         }
     }
 

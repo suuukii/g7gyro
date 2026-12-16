@@ -8,10 +8,12 @@
 pub mod buttons;
 pub mod capture;
 pub mod gip;
+pub mod rumble;
 pub mod session;
 pub mod telemetry;
 
 pub use buttons::{Button, Buttons};
+pub use rumble::Rumble;
 pub use session::{Session, SessionMessage};
 pub use telemetry::{PAYLOAD_LEN, TELEMETRY_ID, Telemetry};
 

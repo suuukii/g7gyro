@@ -1,5 +1,5 @@
 use crate::ffi::channel::{Channel, ChannelStatus, Event, Received};
-use g7_proto::{Identity, Session, Telemetry, session::Action};
+use g7_proto::{Identity, Rumble, Session, Telemetry, session::Action};
 use std::{
     fmt,
     sync::mpsc::{Receiver, RecvTimeoutError},
@@ -86,6 +86,10 @@ impl Live {
 
     pub fn status(&self) -> ChannelStatus {
         self.channel.status()
+    }
+
+    pub fn rumble(&self, rumble: Rumble) -> Result<(), LiveError> {
+        Ok(self.channel.rumble(rumble)?)
     }
 
     pub fn dropped(&self) -> u64 {
