@@ -118,6 +118,16 @@ pub fn run_tray(tray: Tray) -> Result<bool> {
     Ok(true)
 }
 
+/// Ends the [`run_tray`] of this user, in whichever process. False without one.
+pub fn close_tray() -> bool {
+    // SAFETY: The class name lives forever; a stale window handle just fails.
+    unsafe {
+        FindWindowW(CLASS, PCWSTR::null())
+            .and_then(|window| PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)))
+            .is_ok()
+    }
+}
+
 /// Shows a short message by the icon. Works from any thread.
 pub fn notify(title: &str, text: &str) {
     let mut data = data();

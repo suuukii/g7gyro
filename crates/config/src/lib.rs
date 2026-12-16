@@ -17,6 +17,9 @@ const MAX_BYTES: u64 = 64 * 1024;
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub mode: Mode,
+    /// The program was closed by the user, so the controller is left alone.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
     pub pad: Pad,
     pub dsu: Dsu,
     pub imu: imu::Calibration,
@@ -27,22 +30,20 @@ pub struct Config {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
-    /// Leaves the controller alone.
-    Off,
     /// A virtual Steam Controller, with all four paddles.
     Steam,
     /// A virtual DualShock 4, which games that use SDL know how to read.
     Ports,
     /// The DSU server.
     #[default]
+    #[serde(alias = "off")] // a mode of earlier versions
     Emulators,
     /// A virtual DualSense.
     Dualsense,
 }
 
 impl Mode {
-    pub const ALL: [Self; 5] =
-        [Self::Steam, Self::Ports, Self::Emulators, Self::Dualsense, Self::Off];
+    pub const ALL: [Self; 4] = [Self::Steam, Self::Ports, Self::Emulators, Self::Dualsense];
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -184,7 +185,8 @@ mod tests {
         assert_eq!(config.mapper.target, mapper::Target::Mouse);
         assert_eq!(config.dsu, Dsu::default());
         let config = Config::parse("mode = \"steam\"\n[pad.paddles]\nl5 = \"a\"").unwrap();
-        assert_eq!(config.mode, Mode::Steam);
+        assert_eq!((config.mode, config.closed), (Mode::Steam, false));
+        assert_eq!(Config::parse("mode = \"off\"").unwrap().mode, Mode::Emulators);
         assert!(config.pad.paddles.assigned().eq([(Button::L5, Button::A)]));
     }
 
@@ -209,7 +211,8 @@ mod tests {
         let mut config = Config::default();
         config.pad.paddles.r4 = Some(Button::Rt);
         config.save(&path).unwrap();
-        config.mode = Mode::Off;
+        config.mode = Mode::Ports;
+        config.closed = true;
         config.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), config);
         fs::remove_file(path).unwrap();

@@ -12,8 +12,8 @@ use std::{
     time::Duration,
 };
 use win_device::{
-    Service, create_shortcut, program_files, redirect_output, run_service, set_start_with_windows,
-    start_service,
+    Service, create_shortcut, program_files, redirect_output, run_service, set_hidden,
+    set_start_with_windows, start_service,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -61,12 +61,15 @@ pub fn install() -> Result<()> {
     let folder = folder()?;
     let exe = folder.join(EXE);
     let existing = Service::open(NAME).map_err(explain)?;
-    if let Some(service) = &existing {
-        service.stop()?;
-    }
+    // An open window starts the service again as soon as it stops.
+    let stop = || existing.as_ref().map_or(Ok(()), |service| service.stop());
+    stop()?;
     if source != exe {
         fs::create_dir_all(&folder).map_err(explain)?;
-        retry(|| fs::copy(&source, &exe).map(drop))?;
+        retry(|| {
+            stop()?;
+            fs::copy(&source, &exe).map(drop)
+        })?;
     }
     if existing.is_none() {
         Service::create(
@@ -98,6 +101,8 @@ pub fn uninstall() -> Result<()> {
         service.stop()?;
         service.delete()?;
     }
+    // The service already did this if it was running.
+    set_hidden(false).map_err(explain)?;
     // Best effort: it may belong to another user.
     let _ = set_start_with_windows(None);
     if std::env::current_exe()? == folder.join(EXE) {

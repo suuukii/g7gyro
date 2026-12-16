@@ -4,7 +4,7 @@
 use std::path::Path;
 use windows::{
     Win32::{
-        Foundation::ERROR_FILE_NOT_FOUND,
+        Foundation::{ERROR_FILE_NOT_FOUND, LPARAM, WPARAM},
         System::{
             Com::{
                 CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
@@ -20,7 +20,9 @@ use windows::{
                 FOLDERID_CommonPrograms, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
                 ShellLink,
             },
-            WindowsAndMessaging::{FindWindowW, SW_RESTORE, SetForegroundWindow, ShowWindow},
+            WindowsAndMessaging::{
+                FindWindowW, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_CLOSE,
+            },
         },
     },
     core::w,
@@ -71,6 +73,16 @@ pub fn create_shortcut(name: &str, program: &Path) -> Result<()> {
         link.SetPath(&HSTRING::from(program))?;
         let file = Path::new(&folder.to_os_string()).join(format!("{name}.lnk"));
         link.cast::<IPersistFile>()?.Save(&HSTRING::from(file.as_path()), true)
+    }
+}
+
+/// Asks the window with this title to close.
+pub fn close_window(title: &str) {
+    // SAFETY: The title outlives the call; a stale window handle just fails.
+    unsafe {
+        if let Ok(window) = FindWindowW(PCWSTR::null(), &HSTRING::from(title)) {
+            let _ = PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0));
+        }
     }
 }
 

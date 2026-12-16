@@ -11,6 +11,8 @@ mod pad;
 mod remote;
 #[cfg(windows)]
 mod service;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod triggers;
 
 use std::process::ExitCode;
 

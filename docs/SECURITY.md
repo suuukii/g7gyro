@@ -9,6 +9,10 @@
   então outro programa local também pode criar um controle. O pacote vem sem assinatura:
   `scripts/virtual-pad-driver.ps1` confere o SHA-256, assina o catálogo com um certificado local, apaga a chave
   privada e só então confia nele. Sem a chave, o certificado não assina mais nada.
+- **Controle físico escondido:** nos modos com controle virtual, o serviço restringe ao `LocalSystem` o acesso ao
+  controle de Xbox do G7 (a regra de segurança do próprio dispositivo, sem driver). Ela é gravada no Windows e
+  removida com o programa fechado, em Emuladores, com o Nexus ou um jogo da Riot aberto, ao parar e ao desinstalar.
+  Se o serviço falhar, ela continua até ele iniciar de novo. Regras postas por outros não são alteradas.
 - **Anti-cheat da Riot:** o controle virtual é desconectado enquanto um jogo ou o cliente da Riot está aberto.
 - **USB/IP** (`virtual_pad::Server`, sem uso): um socket TCP em `127.0.0.1`, para um cliente por vez. Pedidos fora do
   protocolo encerram a conexão.

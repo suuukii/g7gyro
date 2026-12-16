@@ -26,6 +26,14 @@ pub fn is_installed() -> bool {
     folder().is_some_and(|folder| folder.join("g7gyro-svc.exe").exists())
 }
 
+/// Tells the service whether the program is open. Off, it gives the controller back.
+pub fn set_open(open: bool) -> Result<(), String> {
+    if !is_installed() {
+        return Ok(());
+    }
+    send(&Request::Open(open)).map(drop)
+}
+
 /// The settings in the file, for when the service is not running.
 pub fn saved() -> Settings {
     let config = folder().and_then(|folder| Config::load(&folder.join("config.toml")).ok());

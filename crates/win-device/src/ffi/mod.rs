@@ -3,6 +3,8 @@
 pub mod aggregate;
 
 #[cfg(windows)]
+pub mod access;
+#[cfg(windows)]
 pub mod channel;
 #[cfg(windows)]
 pub mod control;

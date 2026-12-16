@@ -46,6 +46,12 @@ pub fn controller_connected() -> bool {
     })
 }
 
+/// Whether the dongle or the cable is above this node, at any level.
+pub(super) fn ancestor_is_gamesir(instance: &str) -> bool {
+    std::iter::successors(parent(instance), |id| parent(id))
+        .any(|id| id.to_ascii_uppercase().contains("VID_3537"))
+}
+
 fn parent(instance: &str) -> Option<String> {
     let name = HSTRING::from(instance);
     let (mut node, mut parent) = (0, 0);
@@ -68,21 +74,21 @@ pub fn list_devices() -> Vec<Device> {
 }
 
 fn present_instances() -> Vec<String> {
+    instances(CM_GETIDLIST_FILTER_PRESENT)
+}
+
+pub(super) fn instances(filter: u32) -> Vec<String> {
     // The list can grow between the two calls while a device is being plugged in.
     for _ in 0..5 {
         let mut length = 0;
         // SAFETY: `length` outlives the call, and a null filter means "all".
-        let status = unsafe {
-            CM_Get_Device_ID_List_SizeW(&mut length, PCWSTR::null(), CM_GETIDLIST_FILTER_PRESENT)
-        };
+        let status = unsafe { CM_Get_Device_ID_List_SizeW(&mut length, PCWSTR::null(), filter) };
         if status != CR_SUCCESS {
             break;
         }
         let mut buffer = vec![0; length as usize];
         // SAFETY: The binding passes the buffer together with its length.
-        let status = unsafe {
-            CM_Get_Device_ID_ListW(PCWSTR::null(), &mut buffer, CM_GETIDLIST_FILTER_PRESENT)
-        };
+        let status = unsafe { CM_Get_Device_ID_ListW(PCWSTR::null(), &mut buffer, filter) };
         if status == CR_SUCCESS {
             return split_list(&buffer);
         }
@@ -115,7 +121,7 @@ fn describe(instance: &str) -> Option<Device> {
 }
 
 /// Reads a string or string-list property.
-fn strings(node: u32, key: &DEVPROPKEY) -> Vec<String> {
+pub(super) fn strings(node: u32, key: &DEVPROPKEY) -> Vec<String> {
     let mut buffer = [0u16; 2048];
     let mut bytes = size_of_val(&buffer) as u32;
     let mut kind = DEVPROPTYPE::default();

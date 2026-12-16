@@ -96,6 +96,11 @@ impl Shared {
     fn handle(&self, request: Request) -> Result<Status, String> {
         match request {
             Request::Status => {}
+            Request::Open(open) => self.change(|config| {
+                let mut config = config.clone();
+                config.closed = !open;
+                Ok(config)
+            })?,
             Request::Apply(settings) => self.change(|config| settings.apply_to(config))?,
             Request::Vibrate => {
                 if lock(&self.status).link != Link::Connected {

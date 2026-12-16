@@ -77,6 +77,8 @@ pub enum Feedback {
         right: bool,
         effect: [u8; 11],
     },
+    /// Steam Controller only: a trackpad effect, as the report that Steam wrote.
+    Haptic([u8; 12]),
 }
 
 /// Scales to a signed 16-bit count, stopping at the limits.

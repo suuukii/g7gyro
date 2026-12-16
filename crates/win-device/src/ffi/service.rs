@@ -8,7 +8,7 @@ use std::{
     ptr,
     sync::{
         OnceLock,
-        atomic::{AtomicPtr, Ordering},
+        atomic::{AtomicBool, AtomicPtr, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -32,7 +32,7 @@ use windows_core::{Error, GUID, HSTRING, PCWSTR, PWSTR, Result};
 const STOP_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// The interface of controllers that XInput can read.
-const XUSB: GUID = GUID::from_u128(0xec87f1e3_c13b_4100_b5f7_8b84d54260cb);
+pub(super) const XUSB: GUID = GUID::from_u128(0xec87f1e3_c13b_4100_b5f7_8b84d54260cb);
 /// What Windows' Xbox driver calls a controller, whoever made it.
 const XBOX_PAD: &str = r"HID\VID_045E&PID_02FF&IG_00";
 
@@ -45,7 +45,13 @@ const ACCESS: &str = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWD
 type Body = fn() -> bool;
 
 static BODY: OnceLock<Body> = OnceLock::new();
+static SHUTDOWN: AtomicBool = AtomicBool::new(false);
 static STATUS: AtomicPtr<core::ffi::c_void> = AtomicPtr::new(ptr::null_mut());
+
+/// Whether the service is ending because Windows is.
+pub fn shutting_down() -> bool {
+    SHUTDOWN.load(Ordering::Acquire)
+}
 
 /// Hands this process over to the service manager, which then calls `body`.
 /// Stopping the service has the same effect as Ctrl+C. Fails at once when the
@@ -88,6 +94,7 @@ unsafe extern "system" fn on_control(
 ) -> u32 {
     match control {
         SERVICE_CONTROL_STOP | SERVICE_CONTROL_SHUTDOWN => {
+            SHUTDOWN.store(control == SERVICE_CONTROL_SHUTDOWN, Ordering::Release);
             report(SERVICE_STOP_PENDING, true);
             request_stop();
             0

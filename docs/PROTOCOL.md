@@ -39,6 +39,21 @@ filho chegou às 20:24:58 e saiu às 20:34:56, e os quatro lugares do XInput fic
 gatilho para iniciar o serviço. Esses números são os mesmos para qualquer controle de Xbox; por isso o g7gyro confere se
 o pai é da GameSir (`3537`).
 
+## Esconder o controle de Xbox
+
+Medido em 2026-12-15, no dongle: a telemetria vem do dongle, e não do filho `045E:02FF`. Com a regra
+`D:P(A;;GA;;;SY)` no filho, XInput, HID e Steam deixam de abri-lo e a telemetria continua a 62,5 Hz.
+
+- A regra gravada (`CM_DRP_SECURITY_SDS`) vale quando o controle conecta. `SetKernelObjectSecurity` muda o que já está
+  conectado, na hora; quem já o tinha aberto continua com ele.
+- Não há um bom jeito de tirá-lo de quem já o abriu. Reiniciar a porta USB (`IOCTL_USB_HUB_CYCLE_PORT`) desliga o
+  controle. Pedir a remoção (`CM_Disable_DevNode`) faz a Steam largá-lo, mas o `GameInputRedistService` recusa e o XInput
+  deixa de ver o G7 até ele reconectar.
+- Apagar a regra com `CM_Set_DevNode_PropertyW` e `DEVPROP_TYPE_EMPTY` falha com `0x1F`; use
+  `CM_Set_DevNode_Registry_PropertyW` sem valor.
+- `Windows.Gaming.Input` ainda lista o G7, pelo dongle. GameInput não foi testado.
+- Desativar o filho não serve: `XboxService` e `GameInputRedistService` o mantêm aberto e o Windows recusa (`0x17`).
+
 ## Como o canal é aberto no Windows
 
 O G7 InputBridge atual **não usa o GameInput** para a telemetria; usa
@@ -71,8 +86,12 @@ de reabrir depois de uma falha.
 
 Comando padrão do Xbox: Command / `09`, com `00 0F LT RT grave agudo FF 00 00` (forças de 0 a 100). Dura no máximo 2,55 s
 e é repetido a cada 1 s, para o controle parar sozinho se o programa morrer. Medido no dongle em 2026-12-15: o tremor no
-acelerômetro subiu de cerca de 0,002 g para 0,10 a 0,39 g em seis de seis tentativas. Os motores dos gatilhos e o cabo não
-foram testados.
+acelerômetro subiu de cerca de 0,002 g para 0,10 a 0,39 g em seis de seis tentativas. O cabo não foi
+testado.
+
+Os motores dos gatilhos funcionam: medidos pelo DualSense virtual, com LT apertado a variação subiu de 0,003 g para
+0,053 g. O G7 não endurece o gatilho, então os efeitos do DualSense viram vibração (`g7gyro-svc/src/triggers.rs`); uma
+arma para de tremer depois do ponto de disparo.
 
 ## Telemetria (id `10`)
 

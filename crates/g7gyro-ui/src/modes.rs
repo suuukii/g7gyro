@@ -8,7 +8,6 @@ pub fn name(mode: Mode) -> &'static str {
         Mode::Ports => "Ports nativos",
         Mode::Emulators => "Emuladores",
         Mode::Dualsense => "DualSense",
-        Mode::Off => "Desligado",
     }
 }
 
@@ -19,8 +18,9 @@ pub fn description(mode: Mode) -> &'static str {
             "DualShock 4 virtual, para ports de PC que leem o giroscópio direto do controle."
         }
         Mode::Emulators => "Servidor DSU (cemuhook), para Ryujinx, Cemu, Dolphin e Eden.",
-        Mode::Dualsense => "DualSense virtual, para jogos com suporte ao controle do PS5.",
-        Mode::Off => "O G7 funciona como um controle de Xbox comum.",
+        Mode::Dualsense => {
+            "DualSense virtual, para jogos com suporte ao controle do PS5. Os efeitos dos gatilhos viram vibração."
+        }
     }
 }
 

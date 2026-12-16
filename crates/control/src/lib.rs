@@ -20,6 +20,9 @@ const MAX_BYTES: usize = 16 * 1024;
 pub enum Request {
     Status,
     Apply(Settings),
+    /// The program was opened (true) or closed. While it is closed, the G7 is a
+    /// plain Xbox controller.
+    Open(bool),
     /// Measures the gyro's drift while the controller lies still.
     Calibrate,
     /// Vibrates the controller for a second.
@@ -210,7 +213,7 @@ mod tests {
         let mut settings = Settings::of(&Config::default());
         settings.paddles.l4 = Some(Button::A);
         for request in
-            [Request::Status, Request::Calibrate, Request::Vibrate, Request::Apply(settings)]
+            [Request::Status, Request::Calibrate, Request::Open(false), Request::Apply(settings)]
         {
             let mut asked = Vec::new();
             write(&mut asked, &request).unwrap();

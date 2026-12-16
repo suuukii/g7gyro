@@ -23,7 +23,7 @@ unsafe impl Send for ControlDevice {}
 impl ControlDevice {
     /// Opens the first present device with this interface class.
     pub fn open(interface: u128) -> io::Result<Self> {
-        let path = first_path(&GUID::from_u128(interface)).ok_or_else(|| {
+        let path = first_path(&GUID::from_u128(interface), PCWSTR::null()).ok_or_else(|| {
             io::Error::new(io::ErrorKind::NotFound, "the driver is not installed or not running")
         })?;
         // SAFETY: `path` is null-terminated and outlives the call. The flags keep
@@ -78,15 +78,15 @@ fn os_error(e: windows_core::Error) -> io::Error {
     io::Error::from_raw_os_error(plain as i32)
 }
 
-/// The path with its terminating null.
-fn first_path(interface: &GUID) -> Option<Vec<u16>> {
+/// The path with its terminating null, of one device or, with a null id, of any.
+pub(super) fn first_path(interface: &GUID, device: PCWSTR) -> Option<Vec<u16>> {
     let mut length = 0;
-    // SAFETY: `length` and `interface` outlive the call; a null id means "all".
+    // SAFETY: `length` and `interface` outlive the call, like the id.
     let status = unsafe {
         CM_Get_Device_Interface_List_SizeW(
             &mut length,
             interface,
-            PCWSTR::null(),
+            device,
             CM_GET_DEVICE_INTERFACE_LIST_PRESENT,
         )
     };
@@ -98,7 +98,7 @@ fn first_path(interface: &GUID) -> Option<Vec<u16>> {
     let status = unsafe {
         CM_Get_Device_Interface_ListW(
             interface,
-            PCWSTR::null(),
+            device,
             &mut buffer,
             CM_GET_DEVICE_INTERFACE_LIST_PRESENT,
         )

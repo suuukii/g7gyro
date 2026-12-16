@@ -215,7 +215,8 @@ fn decode(event: &[u8; EVENT_LEN]) -> Vec<Feedback> {
         STEAM_HAPTIC if payload[4] == STEAM_RUMBLE && payload[0] >= 10 => {
             vec![Feedback::Rumble { low: word(24), high: word(27) }]
         }
-        _ => Vec::new(), // trackpad clicks and Steam's settings
+        STEAM_HAPTIC => vec![Feedback::Haptic(std::array::from_fn(|i| payload[4 + i]))],
+        _ => Vec::new(), // Steam's settings
     }
 }
 
@@ -339,8 +340,10 @@ mod tests {
         click[20] = 0x81;
         driver.lock().unwrap().events.extend([steam, click, sony]);
         let effect = |mode| std::array::from_fn(|i| if i == 0 { mode } else { 0 });
+        let haptic = [0x81, 0, 0, 0, 0x34, 0x12, 0, 0x78, 0x56, 0, 0, 0];
         let expected = [
             Feedback::Rumble { low: 0x1234, high: 0x5678 },
+            Feedback::Haptic(haptic),
             Feedback::Rumble { low: 0x1000, high: 0x2000 },
             Feedback::Trigger { right: false, effect: effect(1) },
             Feedback::Trigger { right: true, effect: effect(2) },

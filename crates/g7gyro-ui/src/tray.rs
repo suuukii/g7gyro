@@ -1,11 +1,11 @@
 //! The icon next to the clock.
 
-use crate::{modes, service};
+use crate::{modes, service, window};
 use config::Mode;
 use control::{Link, PadStatus, Request, Status};
 use std::{error::Error, process::Command, thread};
 use win_device::{
-    MenuItem, Tray, controller_connected, notify, run_tray, set_start_with_windows,
+    MenuItem, Tray, close_window, controller_connected, notify, run_tray, set_start_with_windows,
     starts_with_windows,
 };
 
@@ -17,7 +17,14 @@ const MODES: u16 = 10;
 
 pub fn run() -> Result<(), Box<dyn Error>> {
     let tray = Tray { tip: "g7gyro", icon: modes::icon(), menu, choose, open: open_window };
-    run_tray(tray)?;
+    // In the background: starting the service takes a moment.
+    let opening = thread::spawn(|| service::set_open(true));
+    if run_tray(tray)? {
+        close_window(window::TITLE);
+        // In order, when it is closed right after it was opened.
+        let _ = opening.join();
+        service::set_open(false)?;
+    }
     Ok(())
 }
 
@@ -45,7 +52,7 @@ fn menu() -> Vec<MenuItem> {
             checked: starts_with_windows(),
         },
         MenuItem::Separator,
-        MenuItem::Choice { id: QUIT, text: "Sair".into(), checked: false },
+        MenuItem::Choice { id: QUIT, text: "Fechar e desligar o g7gyro".into(), checked: false },
     ]
 }
 

@@ -20,7 +20,7 @@ depois [PROTOCOL.md](PROTOCOL.md) e `reports/latest.md`. Atualize ou apague este
 | Janela (modo, ajustes, teste) e ícone com "Switch mode" | ✅ `g7gyro.exe`, instalado junto com o serviço |
 | Vibração no controle real | ✅ com o teste da janela; falta confirmar num jogo, e os gatilhos (só no modo DualSense) |
 | Bateria no controle virtual | enviada ao driver; falta confirmar o que a Steam mostra |
-| Comandos duplicados | ❌ a Steam e os jogos também veem o G7 como Xbox (`045E:02FF`); `scripts/steam-ignore-xbox.ps1` ainda não testado na Steam |
+| Comandos duplicados | ✅ o serviço esconde o G7 como Xbox do XInput, do HID e da Steam (ver PROTOCOL.md); ❌ `Windows.Gaming.Input` ainda o lista; falta confirmar num jogo |
 | HidHide, instalador | não iniciados |
 
 ## O serviço
@@ -47,7 +47,7 @@ Depois: testar com um jogo em foco, repetir no cabo, fazer o giro de 360° na me
 - **Janela e ícone:** pedidos e feitos em 2026-12-15. O ícone e a janela são processos separados, para a janela só
   gastar memória aberta (cerca de 118 MB privados; o ícone usa 2,3 MB e o serviço, 3,1 MB).
 - **Liga e desliga sozinho:** o Windows inicia o serviço quando o controle conecta ao dongle, e ele sai 10 s depois que
-  o controle some ou no modo Desligado. Ver "Saber se o controle está ligado" em [PROTOCOL.md](PROTOCOL.md).
+  o controle some ou com o programa fechado. Ver "Saber se o controle está ligado" em [PROTOCOL.md](PROTOCOL.md).
 
 ### Controle virtual
 
@@ -58,7 +58,7 @@ Install|Status|Remove` cuida do driver e do certificado. Ele não instala o driv
 O modo é trocado pela janela ou pelo ícone, e fica em `C:\Program Files\g7gyro\config.toml`:
 
 ```toml
-mode = "steam"   # "ports" (DualShock 4), "emulators" (DSU), "dualsense" ou "off"
+mode = "steam"   # "ports" (DualShock 4), "emulators" (DSU) ou "dualsense"
 ```
 
 - O crate `control` define o que a janela pode pedir ao serviço; `g7gyro-svc/src/remote.rs` atende.
@@ -68,8 +68,7 @@ mode = "steam"   # "ports" (DualShock 4), "emulators" (DSU), "dualsense" ou "off
   enfraqueça essa trava. [RELATORIO_RIOT.md](RELATORIO_RIOT.md) é o texto para o suporte; mantenha-o verdadeiro.
 - **Medido em 2026-12-15:** a Steam abriu o `28DE:1302` como Steam Controller; o serviço copiou 1.588 amostras do
   controle real (dongle) sem perda, com 2,7% de um núcleo e 16,1 MB.
-- **Falta:** jogar com ele; passar a vibração ao controle real (`VhfPad::feedback` já a lê); e evitar a entrada
-  dobrada, porque o G7 continua visível como controle de Xbox.
+- **Falta:** jogar com ele; passar a vibração ao controle real (`VhfPad::feedback` já a lê) e confirmar num jogo que os comandos não chegam em dobro.
 - `virtual-pad-test steam|dualsense|dualshock4` liga um controle com movimento simulado.
 
 O servidor USB/IP do mesmo crate ficou de reserva, sem uso. **Não instale o usbip-win2 com o Vanguard no PC:** um

@@ -18,9 +18,9 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use win_device::{controller_connected, focus_window, starts_with_windows};
+use win_device::{close_tray, controller_connected, focus_window, starts_with_windows};
 
-const TITLE: &str = "g7gyro";
+pub const TITLE: &str = "g7gyro";
 const ACCENT: Color32 = Color32::from_rgb(0x2D, 0xD4, 0xBF);
 const WARNING: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);
 const PANEL: Color32 = Color32::from_rgb(0x1E, 0x24, 0x2C);
@@ -133,7 +133,6 @@ fn follow(shared: &Shared, requests: &Receiver<Request>, context: &Context) {
         // Windows starts the service when the controller connects. This covers a
         // service that was stopped by hand or failed meanwhile.
         if status.is_none()
-            && settings.mode != Mode::Off
             && started.is_none_or(|at| at.elapsed() >= RESTART)
             && controller_connected()
         {
@@ -224,6 +223,17 @@ impl Window {
             ui.add_space(2.0);
         }
         ui.add_space(6.0);
+        ui.weak("Nos modos com controle virtual, o G7 comum fica escondido dos jogos. Se ele aparecer em dobro, desligue e ligue o controle.");
+        ui.weak(
+            "Fechar esta janela não desliga nada: o g7gyro continua no ícone perto do relógio.",
+        );
+        if ui.button("Fechar e desligar o g7gyro").clicked() {
+            // The icon's process turns everything off and closes this window.
+            if !close_tray() {
+                let _ = service::set_open(false);
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
         ui.weak("Para trocar sem abrir esta janela: botão direito no ícone perto do relógio > Switch mode.");
     }
 
@@ -391,9 +401,6 @@ fn test_page(ui: &mut Ui, view: &View) -> bool {
     let Some(input) = view.status.as_ref().and_then(|status| status.input.as_ref()) else {
         ui.add_space(20.0);
         ui.label("Ligue o controle para testar. Os valores aparecem aqui ao vivo.");
-        if view.settings.mode == Mode::Off {
-            ui.label("O g7gyro está desligado: escolha um modo na página Modo.");
-        }
         return false;
     };
     let mut vibrate = false;

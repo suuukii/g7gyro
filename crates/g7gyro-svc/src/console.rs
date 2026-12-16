@@ -22,7 +22,7 @@ use std::{
 };
 use win_device::{
     Event, Live, LiveError, controller_connected, ctrl_c_pressed, list_devices, nexus_running,
-    process_usage, riot_running,
+    process_usage, riot_running, set_hidden, shutting_down,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -68,6 +68,8 @@ struct App<'a> {
     engine: Engine,
     server: Option<dsu::Server>,
     pad: Pad,
+    /// Whether the real controller was last hidden or shown.
+    hidden: Option<bool>,
     capture: Option<capture::Writer<BufWriter<File>>>,
     latency: Latency,
     dropped: u64,
@@ -100,6 +102,7 @@ pub fn run(options: &Options) -> Result<()> {
         engine: Engine::new(&config),
         server: None,
         pad: Pad::new(&config),
+        hidden: None,
         config,
         capture,
         latency: Latency::default(),
@@ -107,7 +110,13 @@ pub fn run(options: &Options) -> Result<()> {
         last_dump: None,
     };
     app.start_dsu();
-    app.run()?;
+    let result = app.run();
+    // Without a controller or at shutdown, it stays hidden for the next time it
+    // connects: otherwise Steam could open it before this service starts.
+    if ctrl_c_pressed() && !shutting_down() {
+        app.hide(false);
+    }
+    result?;
     app.finish()
 }
 
@@ -152,8 +161,23 @@ impl App<'_> {
         let old = std::mem::replace(&mut self.config, self.shared.config());
         self.engine = Engine::new(&self.config);
         self.pad.reconfigure(&self.config);
-        if self.config.mode != old.mode {
+        if (self.config.mode, self.config.closed) != (old.mode, old.closed) {
             self.start_dsu();
+        }
+    }
+
+    /// Hides the real controller, or shows it again. Only as a service: nobody else
+    /// may change it, or could read a hidden one.
+    fn hide(&mut self, hidden: bool) {
+        if self.options.service.is_none() || self.hidden == Some(hidden) {
+            return;
+        }
+        self.hidden = Some(hidden);
+        match set_hidden(hidden) {
+            Ok(false) => {}
+            Ok(true) if hidden => println!("Controle de Xbox do G7 escondido dos jogos."),
+            Ok(true) => println!("Controle de Xbox do G7 visível para os jogos."),
+            Err(e) => eprintln!("Não consegui mudar a visibilidade do G7: {}", e.message()),
         }
     }
 
@@ -161,7 +185,7 @@ impl App<'_> {
     fn start_dsu(&mut self) {
         self.server = None;
         let mut problem = None;
-        if self.config.mode == Mode::Emulators {
+        if self.config.mode == Mode::Emulators && !self.config.closed {
             let port = self.config.dsu.port;
             match dsu::Server::start(port) {
                 Ok(server) => {
@@ -185,7 +209,7 @@ impl App<'_> {
         if self.options.service.is_none() {
             return false;
         }
-        if self.config.mode != Mode::Off && controller_connected() {
+        if !self.config.closed && controller_connected() {
             self.idle_since = None;
             return false;
         }
@@ -201,23 +225,29 @@ impl App<'_> {
             }
         };
         while !self.done() {
+            self.refresh();
+            // Before anything can end the service: the rule outlives it.
+            if !self.pad.has_a_virtual_one() {
+                self.hide(false);
+            }
             if self.unneeded() {
                 println!("Sem controle conectado: encerrando.");
                 break;
             }
-            self.refresh();
-            if self.config.mode == Mode::Off {
-                say("Modo desligado.".into());
-                self.shared.update(|s| s.link = Link::Waiting("O g7gyro está desligado.".into()));
+            if self.config.closed {
+                say("Programa fechado.".into());
+                self.shared.update(|s| s.link = Link::Waiting("O g7gyro está fechado.".into()));
                 thread::sleep(TICK);
                 continue;
             }
             if NEXUS.load(Ordering::Relaxed) {
+                self.hide(false);
                 say("Nexus aberto — g7gyro pausado.".into());
                 self.shared.update(|s| s.link = Link::Nexus);
                 thread::sleep(4 * TICK);
                 continue;
             }
+            self.hide(self.pad.replaces_the_real_one());
             let mut live = match Live::open(Duration::from_secs(2)) {
                 Ok(live) => live,
                 Err(LiveError::Unrecognized(product)) => {
@@ -231,6 +261,8 @@ impl App<'_> {
                     continue;
                 }
                 Err(_) => {
+                    // The controller that connects next may not be hidden yet.
+                    self.hidden = None;
                     let products: Vec<_> = list_devices().iter().map(|d| d.product).collect();
                     let reason = waiting(&products);
                     self.shared.update(|s| s.link = Link::Waiting(reason.clone()));
@@ -246,6 +278,9 @@ impl App<'_> {
             });
             self.shared.update(|s| s.link = Link::Connected);
             let end = self.session(&mut live);
+            // Another controller may connect next.
+            self.hidden = None;
+            self.idle_since = None;
             if std::mem::replace(&mut self.rumble.0, Rumble::OFF) != Rumble::OFF {
                 let _ = live.rumble(Rumble::OFF); // it would stop by itself soon
             }
@@ -287,10 +322,11 @@ impl App<'_> {
     fn session(&mut self, live: &mut Live) -> std::result::Result<(), SessionEnd> {
         while !self.done() && !NEXUS.load(Ordering::Relaxed) {
             self.refresh();
-            if self.config.mode == Mode::Off {
+            if self.config.closed {
                 break;
             }
             self.pad.allow(!RIOT.load(Ordering::Relaxed));
+            self.hide(self.pad.replaces_the_real_one());
             if self.shared.take_calibration() {
                 self.meter = Some(Default::default());
             }
